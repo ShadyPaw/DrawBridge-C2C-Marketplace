@@ -1,0 +1,80 @@
+{
+  "model_name": "cargo_risk_model_v2",
+  "model_family": "XGBoost -> ONNX",
+  "positive_class": "fraudulent_transaction",
+  "input_name": "float_input",
+  "input_dim": 4,
+  "feature_order": [
+    "registerDays",
+    "tradeCount",
+    "reportCount",
+    "scaledAmount"
+  ],
+  "feature_semantics": {
+    "registerDays": "Mapped from Account Age Days",
+    "tradeCount": "Transaction-count proxy grouped by Customer ID within split",
+    "reportCount": "IP-frequency proxy grouped by IP Address within split; not real platform report count",
+    "scaledAmount": "Standardized Transaction Amount fitted on train split only"
+  },
+  "data_source": "E:\\GoogleDownload\\archive\\Fraudulent_E-Commerce_Transaction_Data.csv",
+  "sample_count": 1472952,
+  "train_count": 1178361,
+  "test_count": 294591,
+  "fraud_rate_all": 0.05012926422585393,
+  "fraud_rate_train": 0.05010179393241969,
+  "fraud_rate_test": 0.05023914511984412,
+  "scale_pos_weight": 18.95936515464616,
+  "amount_scaler": {
+    "mean": 226.6760755357186,
+    "scale": 269.87439335002
+  },
+  "metrics": {
+    "roc_auc": 0.767122294686758,
+    "pr_auc": 0.3392417156390295,
+    "fraud_precision": 0.20101456996594935,
+    "fraud_recall": 0.5863513513513513,
+    "fraud_f1": 0.29939107484776867,
+    "confusion_matrix": [
+      [
+        245298,
+        34493
+      ],
+      [
+        6122,
+        8678
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 0.9756503062604407,
+        "recall": 0.8767186935962915,
+        "f1-score": 0.9235426224231049,
+        "support": 279791
+      },
+      "1": {
+        "precision": 0.20101456996594935,
+        "recall": 0.5863513513513513,
+        "f1-score": 0.29939107484776867,
+        "support": 14800
+      },
+      "accuracy": 0.8621308865511845,
+      "macro avg": {
+        "precision": 0.588332438113195,
+        "recall": 0.7315350224738214,
+        "f1-score": 0.6114668486354368,
+        "support": 294591
+      },
+      "weighted avg": {
+        "precision": 0.9367332690897244,
+        "recall": 0.8621308865511845,
+        "f1-score": 0.8921857822476923,
+        "support": 294591
+      }
+    }
+  },
+  "notes": [
+    "This model is intended as a safer V2 baseline for CargoCO online risk inference.",
+    "It keeps a 4D ONNX contract to reduce integration risk with the current backend.",
+    "Public Kaggle data is only an approximate proxy for platform business features."
+  ]
+}

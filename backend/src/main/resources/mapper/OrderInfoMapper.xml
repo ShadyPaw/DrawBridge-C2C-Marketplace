@@ -17,6 +17,10 @@
         <result column="receive_time" property="receiveTime"/>
         <result column="cancel_time" property="cancelTime"/>
         <result column="cancel_reason" property="cancelReason"/>
+        <result column="refund_reason" property="refundReason"/>
+        <result column="refund_apply_time" property="refundApplyTime"/>
+        <result column="refund_finish_time" property="refundFinishTime"/>
+        <result column="refund_reject_reason" property="refundRejectReason"/>
         <result column="remark" property="remark"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -36,8 +40,7 @@
     </resultMap>
 
     <sql id="Detail_Select">
-        SELECT o.*,
-               p.title AS product_title,
+        SELECT o.*, p.title AS product_title,
                (SELECT pi.image_url FROM product_image pi WHERE pi.product_id = p.id AND pi.is_cover = 1 LIMIT 1) AS product_cover,
                su.nickname AS seller_nickname, su.avatar AS seller_avatar,
                bu.nickname AS buyer_nickname, bu.avatar AS buyer_avatar,
@@ -64,8 +67,14 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO order_info (order_no, product_id, seller_id, buyer_id, address_id, price, trade_mode, order_status, remark)
-        VALUES (#{orderNo}, #{productId}, #{sellerId}, #{buyerId}, #{addressId}, #{price}, #{tradeMode}, #{orderStatus}, #{remark})
+        INSERT INTO order_info (
+            order_no, product_id, seller_id, buyer_id, address_id, price, trade_mode, order_status,
+            refund_reason, refund_apply_time, refund_finish_time, refund_reject_reason, remark
+        )
+        VALUES (
+            #{orderNo}, #{productId}, #{sellerId}, #{buyerId}, #{addressId}, #{price}, #{tradeMode}, #{orderStatus},
+            #{refundReason}, #{refundApplyTime}, #{refundFinishTime}, #{refundRejectReason}, #{remark}
+        )
     </insert>
 
     <update id="update">
@@ -77,6 +86,10 @@
             <if test="receiveTime != null">receive_time = #{receiveTime},</if>
             <if test="cancelTime != null">cancel_time = #{cancelTime},</if>
             <if test="cancelReason != null">cancel_reason = #{cancelReason},</if>
+            <if test="refundReason != null">refund_reason = #{refundReason},</if>
+            <if test="refundApplyTime != null">refund_apply_time = #{refundApplyTime},</if>
+            <if test="refundFinishTime != null">refund_finish_time = #{refundFinishTime},</if>
+            <if test="refundRejectReason != null">refund_reject_reason = #{refundRejectReason},</if>
             <if test="addressId != null">address_id = #{addressId},</if>
         </set>
         WHERE id = #{id} AND deleted = 0
@@ -85,6 +98,17 @@
     <update id="updateStatus">
         UPDATE order_info SET order_status = #{orderStatus} WHERE id = #{id} AND deleted = 0
     </update>
+
+    <select id="findLatestActiveByBuyerAndProduct" resultMap="BaseResultMap">
+        SELECT *
+        FROM order_info
+        WHERE buyer_id = #{buyerId}
+          AND product_id = #{productId}
+          AND deleted = 0
+          AND order_status IN (0, 1, 2, 5)
+        ORDER BY create_time DESC, id DESC
+        LIMIT 1
+    </select>
 
     <select id="findByBuyerId" resultMap="DetailResultMap">
         <include refid="Detail_Select"/>
@@ -100,11 +124,17 @@
         ORDER BY o.create_time DESC
     </select>
 
-    <select id="countByUserId" resultType="java.lang.Long">
+    <!-- 统计用户作为买家或卖家的交易参与次数，用于 tradeCount 特征，不是商品数量。 -->
+    <select id="countTradeParticipationByUserId" resultType="java.lang.Long">
         SELECT COUNT(*)
         FROM order_info
-        WHERE deleted = 0
-          AND (buyer_id = #{userId} OR seller_id = #{userId})
+        WHERE deleted = 0 AND (buyer_id = #{userId} OR seller_id = #{userId})
+    </select>
+
+    <select id="countCompletedByUserId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM order_info
+        WHERE deleted = 0 AND order_status = 3 AND (buyer_id = #{userId} OR seller_id = #{userId})
     </select>
 
     <select id="findAll" resultMap="DetailResultMap">
@@ -124,4 +154,8 @@
     <select id="countByStatus" resultType="java.lang.Long">
         SELECT COUNT(*) FROM order_info WHERE deleted = 0 AND order_status = #{orderStatus}
     </select>
+
+    <update id="deleteById">
+        UPDATE order_info SET deleted = 1 WHERE id = #{id}
+    </update>
 </mapper>

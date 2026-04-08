@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="chat-page container">
     <div class="chat-shell">
       <div class="chat-titlebar">
@@ -11,8 +11,26 @@
       <div class="chat-layout">
         <div class="contact-panel">
           <div class="contact-list">
+            <div
+              class="contact-item system-notice-entry"
+              :class="{ active: activePanelType === 'system' }"
+              @click="openTransactionFeed"
+            >
+              <div class="system-notice-icon">
+                <el-icon :size="18"><Bell /></el-icon>
+              </div>
+              <div class="contact-info">
+                <div class="contact-name">交易通知</div>
+                <div class="contact-last-msg">{{ latestTransactionPreview }}</div>
+              </div>
+              <div class="contact-meta">
+                <span class="contact-time">{{ latestTransactionTime }}</span>
+                <el-badge class="contact-badge" :value="transactionUnreadCount" :hidden="transactionUnreadCount === 0" type="danger" />
+              </div>
+            </div>
+
             <div v-if="contacts.length === 0" class="contact-empty">
-              <el-empty description="暂无聊天记录" :image-size="88" />
+              <el-empty description="暂时没有聊天记录" :image-size="88" />
             </div>
 
             <div
@@ -37,7 +55,101 @@
           </div>
         </div>
 
-        <div class="chat-panel" v-if="currentTargetId">
+        <div class="chat-panel system-panel" v-if="activePanelType === 'system'">
+          <div class="chat-header">
+            <div class="chat-target-info">
+              <span class="chat-target-name">交易通知</span>
+              <span class="chat-target-subtitle">这里只展示交易和物流相关系统提醒，不混入公共公告。</span>
+            </div>
+            <div class="chat-header-actions">
+              <el-badge :value="transactionUnreadCount" :hidden="transactionUnreadCount === 0" type="danger">
+                <el-button
+                  round
+                  plain
+                  :disabled="transactionUnreadCount === 0 || transactionReadLoading"
+                  @click="markAllTransactionNoticesRead"
+                >
+                  全部已读
+                </el-button>
+              </el-badge>
+            </div>
+          </div>
+
+          <div class="system-feed">
+            <div v-if="transactionFeedItems.length === 0" class="empty-chat">
+              <div class="empty-chat-card">
+                <el-icon :size="28"><Bell /></el-icon>
+                <p>暂时没有新的交易提醒</p>
+                <span>完成支付、发货、送达和确认收货后，相关提醒会自动出现在这里。</span>
+              </div>
+            </div>
+
+            <div v-else class="system-feed-list">
+              <article
+                v-for="item in transactionFeedItems"
+                :key="item.id"
+                class="system-feed-item"
+                :class="{ 'is-unread': item.isRead !== 1 }"
+                @click="markTransactionNoticeRead(item)"
+              >
+                <div class="system-feed-item__top">
+                  <div class="system-feed-item__title-wrap">
+                    <div class="system-feed-item__title">{{ item.title }}</div>
+                    <div class="system-feed-item__time">{{ formatDateTime(item.createTime) }}</div>
+                  </div>
+                  <el-tag :type="item.isRead === 1 ? 'info' : 'danger'" effect="light" round>
+                    {{ item.isRead === 1 ? '已读' : '新提醒' }}
+                  </el-tag>
+                </div>
+
+                <div class="system-feed-item__content">{{ item.content }}</div>
+
+                <div class="system-feed-item__meta">
+                  <span>订单号：{{ item.orderNo || item.bizId }}</span>
+                  <span v-if="item.productTitle">商品：{{ item.productTitle }}</span>
+                </div>
+
+                <div v-if="item.logistics" class="system-logistics-card">
+                  <div class="system-logistics-card__title">物流信息</div>
+                  <div class="system-logistics-grid">
+                    <div class="system-logistics-item">
+                      <span>物流公司</span>
+                      <strong>{{ item.logistics.carrierName }}</strong>
+                    </div>
+                    <div class="system-logistics-item">
+                      <span>物流单号</span>
+                      <strong>{{ item.logistics.trackingNo }}</strong>
+                    </div>
+                    <div class="system-logistics-item">
+                      <span>发货地</span>
+                      <strong>{{ item.logistics.originCity }}</strong>
+                    </div>
+                    <div class="system-logistics-item">
+                      <span>收货地</span>
+                      <strong>{{ item.logistics.destinationCity }}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="system-feed-item__actions">
+                  <el-button
+                    v-if="item.isRead !== 1"
+                    text
+                    type="primary"
+                    @click.stop="markTransactionNoticeRead(item)"
+                  >
+                    标为已读
+                  </el-button>
+                  <el-button round @click.stop="openNoticeTarget(item)">
+                    {{ item.actionLabel || '查看订单' }}
+                  </el-button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-panel" v-else-if="currentTargetId">
           <div class="chat-header">
             <div class="chat-target-info">
               <span class="chat-target-name">{{ currentTargetName }}</span>
@@ -50,21 +162,20 @@
             </div>
           </div>
 
-          <!-- 聊天举报弹窗 -->
           <el-dialog v-model="showReportDialog" title="举报聊天内容" width="420px" class="drawbridge-dialog">
             <el-form label-position="top">
               <el-form-item label="举报理由">
-                <el-select v-model="reportForm.reasonType" placeholder="如骚扰谩骂、垃圾广告等" style="width: 100%">
-                  <el-option label="言语骚扰/辱骂" :value="15" />
-                  <el-option label="广告推销/垃圾信息" :value="16" />
-                  <el-option label="诱导站外交易（离线支付等）" :value="17" />
+                <el-select v-model="reportForm.reasonType" placeholder="如骚扰辱骂、垃圾广告等" style="width: 100%">
+                  <el-option label="言语骚扰 / 辱骂" :value="15" />
+                  <el-option label="广告推广 / 垃圾信息" :value="16" />
+                  <el-option label="诱导站外交易" :value="17" />
                   <el-option label="色情低俗" :value="18" />
-                  <el-option label="欺诈/虚假信息" :value="19" />
+                  <el-option label="欺诈 / 虚假信息" :value="19" />
                   <el-option label="其他违规内容" :value="20" />
                 </el-select>
               </el-form-item>
               <el-form-item label="详情描述">
-                <el-input v-model="reportForm.reasonDetail" type="textarea" :rows="3" placeholder="请详细说明违规情况，方便后台调取证据..." />
+                <el-input v-model="reportForm.reasonDetail" type="textarea" :rows="3" placeholder="请详细说明违规情况，方便后台核实聊天记录。" />
               </el-form-item>
             </el-form>
             <template #footer>
@@ -87,7 +198,7 @@
               <div class="empty-chat-card">
                 <el-icon :size="28"><ChatDotRound /></el-icon>
                 <p>还没有消息内容</p>
-                <span>发出第一句问候，让交易更快推进</span>
+                <span>发出第一句问候，让交易沟通更顺畅。</span>
               </div>
             </div>
 
@@ -115,7 +226,7 @@
           <div class="chat-input-area">
             <el-input
               v-model="inputText"
-              placeholder="输入消息，和对方聊聊商品细节..."
+              placeholder="输入消息，和对方继续沟通商品细节..."
               @keydown.enter.prevent="sendMessage"
               :rows="1"
               resize="none"
@@ -131,7 +242,7 @@
           <div class="placeholder-card">
             <el-icon :size="30"><ChatDotRound /></el-icon>
             <h3>选择一个联系人开始聊天</h3>
-            <p>左侧会展示最近的交易对话，点开后就可以继续沟通。</p>
+            <p>左侧展示了最近的私信和固定交易通知入口，点击后即可查看对应内容。</p>
           </div>
         </div>
       </div>
@@ -143,7 +254,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
-import { chatApi, productApi, userApi, reportApi } from '../api'
+import { chatApi, noticeApi, productApi, userApi, reportApi } from '../api'
 import { ElMessage } from 'element-plus'
 
 const route = useRoute()
@@ -155,9 +266,13 @@ const myNickname = computed(() => userStore.nickname)
 const myAvatar = computed(() => userStore.avatar)
 
 const contacts = ref([])
+const transactionNotices = ref([])
 const messages = ref([])
 const inputText = ref('')
 const messageListRef = ref(null)
+const activePanelType = ref('none')
+const transactionUnreadCount = ref(0)
+const transactionReadLoading = ref(false)
 
 const currentTargetId = ref(null)
 const currentTargetName = ref('')
@@ -165,12 +280,38 @@ const currentTargetAvatar = ref('')
 const currentProductId = ref(null)
 const currentProduct = ref(null)
 
+const transactionFeedItems = computed(() => {
+  return transactionNotices.value.map(notice => {
+    const payload = parseNoticePayload(notice.extraJson)
+    return {
+      ...notice,
+      orderNo: payload.orderNo,
+      productTitle: payload.productTitle,
+      actionLabel: payload.actionLabel,
+      actionPath: payload.actionPath,
+      logistics: payload.logistics || null
+    }
+  })
+})
+
+const latestTransactionPreview = computed(() => {
+  const latest = transactionFeedItems.value[0]
+  if (!latest) return '支付、发货、送达和完成等提醒会显示在这里'
+  return latest.content || latest.title || '查看最新交易提醒'
+})
+
+const latestTransactionTime = computed(() => {
+  const latest = transactionFeedItems.value[0]
+  return latest?.createTime ? formatTime(latest.createTime) : ''
+})
+
 onMounted(async () => {
-  await loadContacts()
+  await Promise.all([loadContacts(), loadTransactionNotices(), loadTransactionUnreadCount()])
   window.addEventListener('new-chat-message', handleGlobalMessage)
   window.addEventListener('chat-read-receipt', handleReadReceipt)
 
   if (route.query.userId) {
+    activePanelType.value = 'chat'
     currentTargetId.value = Number(route.query.userId)
     currentProductId.value = route.query.productId ? Number(route.query.productId) : null
 
@@ -188,7 +329,10 @@ onMounted(async () => {
     }
 
     await loadHistory()
+    return
   }
+
+  await openTransactionFeed()
 })
 
 onUnmounted(() => {
@@ -196,12 +340,24 @@ onUnmounted(() => {
   window.removeEventListener('chat-read-receipt', handleReadReceipt)
 })
 
+function parseNoticePayload(raw) {
+  if (!raw) return {}
+  try {
+    return JSON.parse(raw)
+  } catch (error) {
+    console.error(error)
+    return {}
+  }
+}
+
 function handleGlobalMessage(event) {
   try {
     const msg = event.detail
     const isCurrentConversation =
-      (msg.senderId === currentTargetId.value && msg.receiverId === myUserId.value) ||
-      (msg.senderId === myUserId.value && msg.receiverId === currentTargetId.value)
+      activePanelType.value === 'chat' && (
+        (msg.senderId === currentTargetId.value && msg.receiverId === myUserId.value) ||
+        (msg.senderId === myUserId.value && msg.receiverId === currentTargetId.value)
+      )
 
     if (isCurrentConversation) {
       if (!messages.value.find(m => m.id === msg.id)) {
@@ -225,9 +381,9 @@ function handleReadReceipt(event) {
   try {
     const msg = event.detail
     if (msg.readerId === currentTargetId.value) {
-      messages.value.forEach(m => {
-        if (m.senderId === myUserId.value && m.isRead !== 1) {
-          m.isRead = 1
+      messages.value.forEach(item => {
+        if (item.senderId === myUserId.value && item.isRead !== 1) {
+          item.isRead = 1
         }
       })
     }
@@ -239,6 +395,24 @@ async function loadContacts() {
     const res = await chatApi.contacts()
     contacts.value = res.data || []
   } catch (e) {}
+}
+
+async function loadTransactionNotices() {
+  try {
+    const res = await noticeApi.transactionList()
+    transactionNotices.value = res.data || []
+  } catch (e) {
+    transactionNotices.value = []
+  }
+}
+
+async function loadTransactionUnreadCount() {
+  try {
+    const res = await noticeApi.transactionUnreadCount()
+    transactionUnreadCount.value = Number(res.data?.count || 0)
+  } catch (e) {
+    transactionUnreadCount.value = 0
+  }
 }
 
 async function loadHistory() {
@@ -255,6 +429,42 @@ async function loadHistory() {
   } catch (e) {}
 }
 
+async function openTransactionFeed() {
+  activePanelType.value = 'system'
+  currentTargetId.value = null
+  currentTargetName.value = ''
+  currentTargetAvatar.value = ''
+  currentProductId.value = null
+  currentProduct.value = null
+  await Promise.all([loadTransactionNotices(), loadTransactionUnreadCount()])
+}
+
+async function markTransactionNoticeRead(item) {
+  if (!item?.id || item.isRead === 1) return
+  try {
+    await noticeApi.markRead(item.id)
+    transactionNotices.value = transactionNotices.value.map(notice =>
+      notice.id === item.id ? { ...notice, isRead: 1 } : notice
+    )
+    transactionUnreadCount.value = Math.max(0, transactionUnreadCount.value - 1)
+    window.dispatchEvent(new Event('message-unread-refresh'))
+  } catch (e) {}
+}
+
+async function markAllTransactionNoticesRead() {
+  if (transactionUnreadCount.value === 0) return
+  transactionReadLoading.value = true
+  try {
+    await noticeApi.markAllTransactionRead()
+    transactionNotices.value = transactionNotices.value.map(item => ({ ...item, isRead: 1 }))
+    transactionUnreadCount.value = 0
+    window.dispatchEvent(new Event('message-unread-refresh'))
+  } catch (e) {
+  } finally {
+    transactionReadLoading.value = false
+  }
+}
+
 function sendMessage() {
   if (!inputText.value.trim()) return
 
@@ -269,7 +479,6 @@ function sendMessage() {
   inputText.value = ''
 }
 
-// 举报相关
 const showReportDialog = ref(false)
 const submittingReport = ref(false)
 const reportForm = reactive({
@@ -278,18 +487,20 @@ const reportForm = reactive({
 })
 
 async function submitReport() {
-  if (!reportForm.reasonType) { ElMessage.warning('请选择举报理由'); return }
+  if (!reportForm.reasonType) {
+    ElMessage.warning('请选择举报理由')
+    return
+  }
   submittingReport.value = true
   try {
-    // 【双轨制风控】: 提交时携带 reportType: 3 代表聊天内容违规，后端物理跳过 AI 评分
     await reportApi.submit({
-      reportType: 3, // 私信内容举报
-      targetType: 2, // 举报用户
+      reportType: 3,
+      targetType: 2,
       targetId: currentTargetId.value,
       reasonType: reportForm.reasonType,
       reasonDetail: reportForm.reasonDetail
     })
-    ElMessage.success('举报成功，后台将核实聊天记录')
+    ElMessage.success('举报成功，后台会核实聊天记录')
     showReportDialog.value = false
     reportForm.reasonType = null
     reportForm.reasonDetail = ''
@@ -303,6 +514,7 @@ async function submitReport() {
 
 async function switchContact(contact) {
   const targetId = contact.senderId === myUserId.value ? contact.receiverId : contact.senderId
+  activePanelType.value = 'chat'
   currentTargetId.value = targetId
   currentTargetName.value = contact.senderId === myUserId.value
     ? contact.receiverNickname : contact.senderNickname
@@ -317,6 +529,17 @@ async function switchContact(contact) {
 
   contact.unreadCount = 0
   await loadHistory()
+}
+
+function openNoticeTarget(item) {
+  markTransactionNoticeRead(item)
+  if (item.actionPath) {
+    router.push(item.actionPath)
+    return
+  }
+  if (item.bizId) {
+    router.push(`/order/${item.bizId}`)
+  }
 }
 
 function goProduct() {
@@ -339,6 +562,7 @@ function contactKey(c) {
 }
 
 function isActiveContact(c) {
+  if (activePanelType.value !== 'chat') return false
   const other = c.senderId === myUserId.value ? c.receiverId : c.senderId
   return other === currentTargetId.value
 }
@@ -351,6 +575,10 @@ function formatTime(t) {
     return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
   }
   return d.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
+}
+
+function formatDateTime(t) {
+  return t ? new Date(t).toLocaleString('zh-CN') : ''
 }
 
 function scrollToBottom() {
@@ -413,6 +641,22 @@ function scrollToBottom() {
   flex: 1;
   overflow-y: auto;
   padding: 14px 10px 10px;
+}
+
+.system-notice-entry {
+  margin-bottom: 8px;
+}
+
+.system-notice-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #1c1c1e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .contact-empty {
@@ -564,6 +808,115 @@ function scrollToBottom() {
 .chat-target-subtitle {
   font-size: 12px;
   color: #6b7280;
+}
+
+.system-feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+}
+
+.system-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.system-feed-item {
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(17, 24, 39, 0.06);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.05);
+}
+
+.system-feed-item.is-unread {
+  border-color: rgba(220, 38, 38, 0.16);
+  box-shadow: 0 12px 24px rgba(220, 38, 38, 0.08);
+}
+
+.system-feed-item__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.system-feed-item__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.system-feed-item__title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.system-feed-item__time {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.system-feed-item__content {
+  margin-top: 14px;
+  color: #334155;
+  line-height: 1.8;
+}
+
+.system-feed-item__meta {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.system-feed-item__actions {
+  margin-top: 18px;
+}
+
+.system-logistics-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f8fbff 0%, #fefefe 100%);
+  border: 1px solid #dbe7f5;
+}
+
+.system-logistics-card__title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.system-logistics-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.system-logistics-item {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.system-logistics-item span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.system-logistics-item strong {
+  color: #0f172a;
+  font-size: 13px;
 }
 
 .product-context {
@@ -772,7 +1125,11 @@ function scrollToBottom() {
   }
 
   .contact-list {
-    max-height: 240px;
+    max-height: 280px;
+  }
+
+  .system-logistics-grid {
+    grid-template-columns: 1fr;
   }
 
   .message-row {

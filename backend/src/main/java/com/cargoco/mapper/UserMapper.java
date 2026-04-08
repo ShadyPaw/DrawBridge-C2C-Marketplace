@@ -10,6 +10,7 @@ public interface UserMapper {
     User findById(Long id);
     User findByUsername(String username);
     User findByPhone(String phone);
+    User findByIdCard(String idCard);
     int insert(User user);
     int update(User user);
     int updatePassword(@Param("id") Long id, @Param("password") String password);

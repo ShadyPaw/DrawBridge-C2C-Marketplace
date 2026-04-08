@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <h2 class="page-title">我买到的</h2>
     <el-tabs v-model="activeTab" @tab-change="loadOrders">
@@ -12,7 +12,7 @@
     <div v-else class="order-list">
       <div v-for="o in orders" :key="o.id" class="order-item" @click="$router.push(`/order/${o.id}`)">
         <div class="order-header">
-          <span class="order-no">订单号: {{ o.orderNo }}</span>
+          <span class="order-no">订单号 {{ o.orderNo }}</span>
           <span class="status-badge" :class="orderStatusClass(o.orderStatus)">{{ orderStatusText(o.orderStatus) }}</span>
         </div>
         <div class="order-body">
@@ -27,8 +27,8 @@
           <span class="order-time">{{ formatTime(o.createTime) }}</span>
           <div class="order-actions">
             <el-button v-if="o.orderStatus === 0" type="primary" size="small" @click="handlePay(o.id)">付款</el-button>
-            <el-button v-if="o.orderStatus === 2" type="success" size="small" @click="handleReceive(o.id)">确认收货</el-button>
-            <el-button v-if="o.orderStatus < 3" size="small" @click="handleCancel(o.id)">取消</el-button>
+            <el-button v-if="o.orderStatus === 2" size="small" @click="$router.push(`/order/${o.id}`)">查看物流</el-button>
+            <el-button v-if="o.orderStatus === 0" size="small" @click="handleCancel(o.id)">取消</el-button>
           </div>
         </div>
       </div>
@@ -55,25 +55,35 @@ async function loadOrders() {
   } catch (e) {}
 }
 
-function orderStatusText(s) { return { 0: '待付款', 1: '待发货', 2: '待收货', 3: '已完成', 4: '已取消', 5: '退款中', 6: '已退款' }[s] || '未知' }
-function orderStatusClass(s) { return { 0: 'warning', 1: 'info', 2: 'info', 3: 'success', 4: 'danger' }[s] || 'info' }
+function orderStatusText(s) {
+  return { 0: '待付款', 1: '待发货', 2: '待收货', 3: '已完成', 4: '已取消', 5: '退款中', 6: '已退款' }[s] || '未知'
+}
+
+function orderStatusClass(s) {
+  return { 0: 'warning', 1: 'info', 2: 'info', 3: 'success', 4: 'danger', 5: 'warning', 6: 'success' }[s] || 'info'
+}
 
 async function handlePay(id) {
   await ElMessageBox.confirm('确认付款？（模拟支付）', '付款确认')
-  try { await orderApi.pay(id); ElMessage.success('支付成功'); loadOrders() } catch (e) {}
-}
-
-async function handleReceive(id) {
-  await ElMessageBox.confirm('确认已收到商品？', '确认收货')
-  try { await orderApi.receive(id); ElMessage.success('确认收货成功'); loadOrders() } catch (e) {}
+  try {
+    await orderApi.pay(id)
+    ElMessage.success('支付成功')
+    loadOrders()
+  } catch (e) {}
 }
 
 async function handleCancel(id) {
   const { value } = await ElMessageBox.prompt('请输入取消原因', '取消订单', { inputPlaceholder: '选填' })
-  try { await orderApi.cancel(id, value); ElMessage.success('取消成功'); loadOrders() } catch (e) {}
+  try {
+    await orderApi.cancel(id, value)
+    ElMessage.success('取消成功')
+    loadOrders()
+  } catch (e) {}
 }
 
-function formatTime(t) { return t ? new Date(t).toLocaleString('zh-CN') : '' }
+function formatTime(t) {
+  return t ? new Date(t).toLocaleString('zh-CN') : ''
+}
 </script>
 
 <style scoped>

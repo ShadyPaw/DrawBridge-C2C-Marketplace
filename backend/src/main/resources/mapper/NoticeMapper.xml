@@ -7,6 +7,9 @@
         <result column="title" property="title"/>
         <result column="content" property="content"/>
         <result column="type" property="type"/>
+        <result column="event_code" property="eventCode"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="extra_json" property="extraJson"/>
         <result column="target_user_id" property="targetUserId"/>
         <result column="sender_id" property="senderId"/>
         <result column="is_read" property="isRead"/>
@@ -25,9 +28,30 @@
         ORDER BY create_time DESC
     </select>
 
+    <select id="findTransactionNoticesByTargetUserId" resultMap="BaseResultMap">
+        SELECT *
+        FROM notice
+        WHERE target_user_id = #{targetUserId}
+          AND type = 2
+          AND deleted = 0
+          AND status = 1
+        ORDER BY create_time DESC
+    </select>
+
     <select id="findSystemNotices" resultMap="BaseResultMap">
         SELECT * FROM notice WHERE target_user_id IS NULL AND deleted = 0 AND status = 1 AND type = 1
         ORDER BY create_time DESC
+    </select>
+
+    <select id="findTransactionNotice" resultMap="BaseResultMap">
+        SELECT *
+        FROM notice
+        WHERE target_user_id = #{targetUserId}
+          AND type = 2
+          AND event_code = #{eventCode}
+          AND biz_id = #{bizId}
+          AND deleted = 0
+        LIMIT 1
     </select>
 
     <select id="findAll" resultMap="BaseResultMap">
@@ -37,8 +61,8 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO notice (title, content, type, target_user_id, sender_id, status)
-        VALUES (#{title}, #{content}, #{type}, #{targetUserId}, #{senderId}, #{status})
+        INSERT INTO notice (title, content, type, event_code, biz_id, extra_json, target_user_id, sender_id, status)
+        VALUES (#{title}, #{content}, #{type}, #{eventCode}, #{bizId}, #{extraJson}, #{targetUserId}, #{senderId}, #{status})
     </insert>
 
     <update id="update">
@@ -63,7 +87,27 @@
         UPDATE notice SET is_read = 1 WHERE target_user_id = #{targetUserId} AND is_read = 0
     </update>
 
+    <update id="markAllTransactionRead">
+        UPDATE notice
+        SET is_read = 1
+        WHERE target_user_id = #{targetUserId}
+          AND type = 2
+          AND is_read = 0
+          AND deleted = 0
+          AND status = 1
+    </update>
+
     <select id="countUnread" resultType="java.lang.Long">
         SELECT COUNT(*) FROM notice WHERE (target_user_id = #{targetUserId} OR target_user_id IS NULL) AND is_read = 0 AND deleted = 0 AND status = 1
+    </select>
+
+    <select id="countUnreadTransaction" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM notice
+        WHERE target_user_id = #{targetUserId}
+          AND type = 2
+          AND is_read = 0
+          AND deleted = 0
+          AND status = 1
     </select>
 </mapper>

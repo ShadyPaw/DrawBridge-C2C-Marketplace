@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div>
     <h2 class="page-title">个人中心</h2>
     <div class="stats-row">
@@ -11,8 +11,9 @@
         <div class="stat-label">用户等级</div>
       </div>
       <div class="stat-card">
-        <div :class="['credit-pill', creditTone.className]">信用分 {{ displayCreditScore }}</div>
-        <div class="stat-label">当前信用状态</div>
+        <div :class="['credit-badge', creditInfo.className]">公开信用等级：{{ creditInfo.text }}</div>
+        <div class="stat-label">公开信用状态</div>
+        <div class="credit-hint">{{ publicCreditHint }}</div>
       </div>
     </div>
     <el-divider />
@@ -22,7 +23,9 @@
       <el-descriptions-item label="昵称">{{ user?.nickname || '-' }}</el-descriptions-item>
       <el-descriptions-item label="手机号">{{ user?.phone || '-' }}</el-descriptions-item>
       <el-descriptions-item label="邮箱">{{ user?.email || '-' }}</el-descriptions-item>
-      <el-descriptions-item label="性别">{{ genderText }}</el-descriptions-item>
+      <el-descriptions-item label="实名状态">
+        <span :class="['verify-badge', verified ? 'verify-badge--ok' : 'verify-badge--pending']">{{ verified ? '已实名' : '未实名' }}</span>
+      </el-descriptions-item>
       <el-descriptions-item label="注册时间">{{ formatTime(user?.createTime) }}</el-descriptions-item>
     </el-descriptions>
   </div>
@@ -31,27 +34,17 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { productApi, userApi } from '../../api'
+import { PUBLIC_CREDIT_HINT, resolveUserCreditLevel } from '../../utils/creditLevel'
 
 const user = ref(null)
 const myProducts = ref([])
+const publicCreditHint = PUBLIC_CREDIT_HINT
 
 const levelMap = { 1: '普通用户', 2: '信用良好', 3: '优质用户' }
-const genderMap = { 0: '未知', 1: '男', 2: '女' }
 
 const levelText = computed(() => levelMap[user.value?.userLevel] || '普通用户')
-const genderText = computed(() => genderMap[user.value?.gender ?? 0])
-const displayCreditScore = computed(() => user.value?.creditScore ?? 0)
-const creditTone = computed(() => getCreditTone(displayCreditScore.value))
-
-function getCreditTone(score) {
-  if (score >= 100) {
-    return { className: 'credit-pill--safe' }
-  }
-  if (score >= 60) {
-    return { className: 'credit-pill--medium' }
-  }
-  return { className: 'credit-pill--danger' }
-}
+const creditInfo = computed(() => resolveUserCreditLevel(user.value?.creditScore ?? 0))
+const verified = computed(() => !!user.value?.realName && !!user.value?.idCard)
 
 onMounted(async () => {
   try {
@@ -97,40 +90,67 @@ function formatTime(time) {
   color: var(--primary-color);
 }
 
-.credit-pill {
+.credit-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 0 18px;
+  min-height: 34px;
+  padding: 0 16px;
   border-radius: 999px;
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 700;
   border: 1px solid transparent;
 }
 
-.credit-pill--safe {
+.credit-badge--safe {
   color: #1f7a35;
   background: #edf9f0;
   border-color: #b7e4c1;
 }
 
-.credit-pill--medium {
+.credit-badge--medium {
   color: #9a6700;
   background: #fff7e6;
   border-color: #f7d58a;
 }
 
-.credit-pill--danger {
+.credit-badge--danger {
   color: #c2412d;
   background: #fff0ed;
   border-color: #f2b8ae;
+}
+
+.verify-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.verify-badge--ok {
+  color: #1f7a35;
+  background: #edf9f0;
+}
+
+.verify-badge--pending {
+  color: #9a6700;
+  background: #fff7e6;
 }
 
 .stat-label {
   font-size: 13px;
   color: var(--text-tertiary);
   margin-top: 8px;
+}
+
+.credit-hint {
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 h3 {

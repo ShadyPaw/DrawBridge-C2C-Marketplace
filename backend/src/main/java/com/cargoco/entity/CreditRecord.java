@@ -1,11 +1,9 @@
 package com.cargoco.entity;
 
 import lombok.Data;
+
 import java.util.Date;
 
-/**
- * 信用记录实体类
- */
 @Data
 public class CreditRecord {
     private Long id;
@@ -15,6 +13,10 @@ public class CreditRecord {
     private Integer beforeScore;
     private Integer afterScore;
     private Long relatedId;
+    private Integer recordType;
+    private String riskLevel;
+    private String riskFeatures;
+    private String requestId;
     private String remark;
     private Date createTime;
 }

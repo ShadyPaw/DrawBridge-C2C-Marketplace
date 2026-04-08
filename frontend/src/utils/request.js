@@ -1,4 +1,4 @@
-import axios from 'axios'
+﻿import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '../router'
 
@@ -24,11 +24,21 @@ request.interceptors.request.use(
 request.interceptors.response.use(
   response => {
     const res = response.data
-    if (res.code !== 200) {
-      ElMessage.error(res.message || '请求失败')
-      return Promise.reject(new Error(res.message || '请求失败'))
+    const requestUrl = response.config?.url || ''
+    if (res.code === 200 || res.code === 0 || res.code === 20000) {
+      return res
     }
-    return res
+
+    if (!requestUrl.includes('/api/product/publish')) {
+      ElMessage.error(res.message || '请求失败')
+    }
+
+    const businessError = new Error(res.message || '请求失败')
+    businessError.response = {
+      status: res.code || 500,
+      data: res
+    }
+    return Promise.reject(businessError)
   },
   error => {
     if (error.response) {
@@ -40,8 +50,8 @@ request.interceptors.response.use(
         localStorage.removeItem('token')
         localStorage.removeItem('user')
         router.push('/login')
-      } else if (status === 403) {
-        if (!requestUrl.includes('/api/transaction/verify')) {
+      } else if (status === 403 || status === 409) {
+        if (!requestUrl.includes('/api/transaction/verify') && !requestUrl.includes('/api/transaction/create-order')) {
           ElMessage.error(error.response.data?.message || '没有权限访问')
         }
       } else {

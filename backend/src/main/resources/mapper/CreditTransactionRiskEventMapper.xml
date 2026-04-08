@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cargoco.mapper.CreditTransactionRiskEventMapper">
+
+    <resultMap id="BaseResultMap" type="com.cargoco.entity.CreditTransactionRiskEvent">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="counterparty_user_id" property="counterpartyUserId"/>
+        <result column="order_id" property="orderId"/>
+        <result column="product_id" property="productId"/>
+        <result column="user_role" property="userRole"/>
+        <result column="scene_code" property="sceneCode"/>
+        <result column="final_compliance_score" property="finalComplianceScore"/>
+        <result column="risk_action" property="riskAction"/>
+        <result column="risk_reason_code" property="riskReasonCode"/>
+        <result column="risk_reason_text" property="riskReasonText"/>
+        <result column="fraud_probability" property="fraudProbability"/>
+        <result column="ai_raw_score" property="aiRawScore"/>
+        <result column="ai_weight" property="aiWeight"/>
+        <result column="used_model_inference" property="usedModelInference"/>
+        <result column="request_id" property="requestId"/>
+        <result column="risk_level" property="riskLevel"/>
+        <result column="feature_snapshot_json" property="featureSnapshotJson"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO credit_transaction_risk_event (
+            user_id,
+            counterparty_user_id,
+            order_id,
+            product_id,
+            user_role,
+            scene_code,
+            final_compliance_score,
+            risk_action,
+            risk_reason_code,
+            risk_reason_text,
+            fraud_probability,
+            ai_raw_score,
+            ai_weight,
+            used_model_inference,
+            request_id,
+            risk_level,
+            feature_snapshot_json
+        ) VALUES (
+            #{userId},
+            #{counterpartyUserId},
+            #{orderId},
+            #{productId},
+            #{userRole},
+            #{sceneCode},
+            #{finalComplianceScore},
+            #{riskAction},
+            #{riskReasonCode},
+            #{riskReasonText},
+            #{fraudProbability},
+            #{aiRawScore},
+            #{aiWeight},
+            #{usedModelInference},
+            #{requestId},
+            #{riskLevel},
+            #{featureSnapshotJson}
+        )
+    </insert>
+
+    <select id="findLatestByOrderId" resultMap="BaseResultMap">
+        SELECT *
+        FROM credit_transaction_risk_event
+        WHERE order_id = #{orderId}
+        ORDER BY create_time DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findRecentByUserId" resultMap="BaseResultMap">
+        SELECT *
+        FROM credit_transaction_risk_event
+        WHERE user_id = #{userId}
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

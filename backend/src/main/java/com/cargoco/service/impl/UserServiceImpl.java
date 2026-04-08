@@ -62,8 +62,23 @@ public class UserServiceImpl implements UserService {
         if (user.getUsername() != null) {
             user.setUsername(user.getUsername().trim());
         }
-        if (user.getPhone() != null && user.getPhone().trim().isEmpty()) {
-            user.setPhone(null);
+        if (user.getPhone() != null) {
+            user.setPhone(trimToNull(user.getPhone()));
+        }
+        user.setRealName(trimToNull(user.getRealName()));
+        user.setIdCard(trimToNull(user.getIdCard()));
+
+        if (user.getUsername() == null || user.getUsername().isEmpty()) {
+            throw new RuntimeException("请输入用户名");
+        }
+        if (user.getPassword() == null || user.getPassword().trim().isEmpty()) {
+            throw new RuntimeException("请输入密码");
+        }
+        if (user.getRealName() == null) {
+            throw new RuntimeException("请输入真实姓名");
+        }
+        if (user.getIdCard() == null) {
+            throw new RuntimeException("请输入身份证号");
         }
 
         if (userMapper.findByUsername(user.getUsername()) != null) {
@@ -71,6 +86,9 @@ public class UserServiceImpl implements UserService {
         }
         if (user.getPhone() != null && userMapper.findByPhone(user.getPhone()) != null) {
             throw new RuntimeException("手机号已被注册");
+        }
+        if (userMapper.findByIdCard(user.getIdCard()) != null) {
+            throw new RuntimeException("该身份证号已完成绑定，请更换后重试");
         }
 
         user.setPassword(passwordEncoder.encode(user.getPassword()));
@@ -82,6 +100,18 @@ public class UserServiceImpl implements UserService {
             user.setNickname("用户" + System.currentTimeMillis() % 100000);
         }
         userMapper.insert(user);
+
+        User identitySync = new User();
+        identitySync.setId(user.getId());
+        identitySync.setRealName(user.getRealName());
+        identitySync.setIdCard(user.getIdCard());
+        userMapper.update(identitySync);
+
+        User savedUser = getUserById(user.getId());
+        if (savedUser != null) {
+            return savedUser;
+        }
+
         user.setPassword(null);
         return user;
     }
@@ -106,8 +136,16 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User updateUser(User user) {
+        user.setRealName(trimToNull(user.getRealName()));
+        user.setIdCard(trimToNull(user.getIdCard()));
         if (user.getPhone() != null && user.getPhone().trim().isEmpty()) {
             user.setPhone(null);
+        }
+        if (user.getIdCard() != null) {
+            User existed = userMapper.findByIdCard(user.getIdCard());
+            if (existed != null && !existed.getId().equals(user.getId())) {
+                throw new RuntimeException("璇ヨ韩浠借瘉鍙峰凡瀹屾垚缁戝畾锛岃鏇存崲鍚庨噸璇?");
+            }
         }
         userMapper.update(user);
         return getUserById(user.getId());
@@ -142,5 +180,13 @@ public class UserServiceImpl implements UserService {
     @Override
     public Long countAll() {
         return userMapper.countAll();
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

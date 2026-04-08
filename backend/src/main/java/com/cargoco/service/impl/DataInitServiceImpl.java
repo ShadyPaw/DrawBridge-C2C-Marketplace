@@ -34,21 +34,21 @@ public class DataInitServiceImpl implements DataInitService {
     private final Random random = new Random();
 
     private static final DemoUserSeed[] DEMO_USERS = {
-            new DemoUserSeed("user_demo_1", "考研退坑的学妹", "13800001001", 128, 2),
-            new DemoUserSeed("user_demo_2", "数码宅老王", "13800001002", 145, 2),
-            new DemoUserSeed("user_demo_3", "大四毕业清仓", "13800001003", 118, 2),
-            new DemoUserSeed("user_demo_4", "爱跑步的小陈", "13800001004", 132, 2),
-            new DemoUserSeed("user_demo_5", "文艺女青年小苏", "13800001005", 156, 2),
-            new DemoUserSeed("user_demo_6", "搬家断舍离", "13800001006", 112, 2),
-            new DemoUserSeed("user_demo_7", "程序员阿杰", "13800001007", 164, 2),
-            new DemoUserSeed("user_demo_8", "宝妈闲置多", "13800001008", 120, 2),
-            new DemoUserSeed("user_demo_9", "摄影爱好者老李", "13800001009", 138, 2),
-            new DemoUserSeed("user_demo_10", "健身达人小周", "13800001010", 172, 2),
+            new DemoUserSeed("user_demo_1", "考研退坑的学妹", "13800001001", 100, 3), // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_2", "数码宅老王", "13800001002", 100, 3),   // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_3", "大四毕业清仓", "13800001003", 100, 3),  // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_4", "爱跑步的小陈", "13800001004", 100, 3),  // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_5", "文艺女青年小苏", "13800001005", 100, 3), // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_6", "搬家断舍离", "13800001006", 100, 3),   // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_7", "程序员阿杰", "13800001007", 100, 3),   // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_8", "宝妈闲置多", "13800001008", 100, 3),   // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_9", "摄影爱好者老李", "13800001009", 100, 3), // Capped at 100, Level 3
+            new DemoUserSeed("user_demo_10", "健身达人小周", "13800001010", 100, 3), // Capped at 100, Level 3
             new DemoUserSeed("risk_demo_1", "被举报较多的老周", "13800002001", 38, 1),
             new DemoUserSeed("risk_demo_2", "新号急售的小许", "13800002002", 49, 1),
-            new DemoUserSeed("risk_demo_3", "交易记录稀少的小吴", "13800002003", 63, 1),
-            new DemoUserSeed("risk_demo_4", "中风险样本阿杰", "13800002004", 76, 1),
-            new DemoUserSeed("risk_demo_5", "观察中的小林", "13800002005", 88, 1)
+            new DemoUserSeed("risk_demo_3", "交易记录稀少的小吴", "13800002003", 63, 2), // Adjusted Level 2
+            new DemoUserSeed("risk_demo_4", "中风险样本阿杰", "13800002004", 76, 2),  // Adjusted Level 2
+            new DemoUserSeed("risk_demo_5", "观察中的小林", "13800002005", 88, 2)   // Adjusted Level 2
     };
 
     private static final String[][] PRODUCTS = {
@@ -114,6 +114,11 @@ public class DataInitServiceImpl implements DataInitService {
             User existing = userMapper.findByUsername(seed.username);
             Long currentUserId;
 
+            // 强制遵守 100 分上限逻辑
+            int creditScore = Math.min(100, seed.creditScore);
+            // 统一等级计算：低(0-59)=1, 中(60-90)=2, 优(91-100)=3
+            int userLevel = creditScore > 90 ? 3 : (creditScore >= 60 ? 2 : 1);
+
             if (existing != null) {
                 existing.setNickname(seed.nickname);
                 existing.setPhone(seed.phone);
@@ -121,7 +126,7 @@ public class DataInitServiceImpl implements DataInitService {
                 existing.setEmail(seed.username + "@demo.com");
                 existing.setGender(i % 3);
                 userMapper.update(existing);
-                userMapper.updateCreditScore(existing.getId(), seed.creditScore, seed.userLevel);
+                userMapper.updateCreditScore(existing.getId(), creditScore, userLevel);
                 currentUserId = existing.getId();
             } else {
                 User user = new User();
@@ -134,8 +139,8 @@ public class DataInitServiceImpl implements DataInitService {
                 user.setEmail(seed.username + "@demo.com");
                 user.setStatus(1);
                 user.setRole(0);
-                user.setCreditScore(seed.creditScore);
-                user.setUserLevel(seed.userLevel);
+                user.setCreditScore(creditScore);
+                user.setUserLevel(userLevel);
                 userMapper.insert(user);
                 currentUserId = user.getId();
             }
@@ -178,7 +183,7 @@ public class DataInitServiceImpl implements DataInitService {
                 ProductImage extraImage = new ProductImage();
                 extraImage.setProductId(product.getId());
                 extraImage.setImageUrl("https://picsum.photos/seed/extra" + i + "_" + j + "/800/600");
-                extraImage.setIsCover(0);
+                extraImage.setIsCover(0); 
                 extraImage.setSortOrder(j + 1);
                 productImageMapper.insert(extraImage);
             }

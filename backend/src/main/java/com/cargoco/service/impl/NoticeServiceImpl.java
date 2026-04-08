@@ -23,6 +23,11 @@ public class NoticeServiceImpl implements NoticeService {
     }
 
     @Override
+    public List<Notice> getTransactionNotices(Long targetUserId) {
+        return noticeMapper.findTransactionNoticesByTargetUserId(targetUserId);
+    }
+
+    @Override
     public List<Notice> getSystemNotices() {
         return noticeMapper.findSystemNotices();
     }
@@ -59,4 +64,14 @@ public class NoticeServiceImpl implements NoticeService {
 
     @Override
     public Long countUnread(Long targetUserId) { return noticeMapper.countUnread(targetUserId); }
+
+    @Override
+    public void markAllTransactionRead(Long targetUserId) {
+        noticeMapper.markAllTransactionRead(targetUserId);
+    }
+
+    @Override
+    public Long countUnreadTransaction(Long targetUserId) {
+        return noticeMapper.countUnreadTransaction(targetUserId);
+    }
 }

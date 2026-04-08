@@ -1,218 +1,158 @@
-<template>
-  <div class="detail-page container" v-if="product">
-    <div class="detail-content">
-      <div class="detail-images">
-        <div class="main-image">
-          <img :src="currentImage" :alt="product.title" />
-        </div>
-        <div class="image-list" v-if="product.images && product.images.length > 1">
-          <div
+﻿<template>
+  <div v-if="product" class="detail-page container">
+    <div class="detail-card">
+      <div class="gallery">
+        <img class="main-image" :src="currentImage" :alt="product.title">
+        <div v-if="product.images?.length > 1" class="thumb-list">
+          <button
             v-for="(img, index) in product.images"
-            :key="index"
+            :key="img.id || index"
+            type="button"
             class="thumb"
             :class="{ active: currentIndex === index }"
             @click="currentIndex = index"
           >
-            <img :src="img.imageUrl" :alt="product.title" />
-          </div>
+            <img :src="img.imageUrl" :alt="product.title">
+          </button>
         </div>
       </div>
 
-      <div class="detail-info">
-        <h1 class="product-title">{{ product.title }}</h1>
-        <div class="price-section">
-          <span class="price-big">{{ product.price }}</span>
-          <span v-if="product.originalPrice" class="price-original">原价 ￥{{ product.originalPrice }}</span>
+      <div class="content">
+        <h1 class="title">{{ product.title }}</h1>
+        <div class="price-row">
+          <span class="price">￥{{ product.price }}</span>
+          <span v-if="product.originalPrice" class="origin-price">￥{{ product.originalPrice }}</span>
         </div>
 
-        <div class="info-tags">
+        <div class="tag-row">
           <el-tag size="small" :type="qualityType">{{ qualityText }}</el-tag>
           <el-tag size="small" type="info">{{ tradeModeText }}</el-tag>
           <el-tag v-if="product.location" size="small" type="info">{{ product.location }}</el-tag>
+          <el-tag v-if="!isOwner && hasExistingActiveOrder" size="small" type="warning">已下单</el-tag>
+          <el-tag v-if="!isOwner && product.productStatus !== 1" size="small" :type="productStatusTagType">{{ productStatusText }}</el-tag>
         </div>
 
-        <el-divider />
-
-        <div class="desc-section">
-          <h3>商品描述</h3>
-          <p>{{ product.description || '暂无描述' }}</p>
+        <div class="section">
+          <div class="section-title">商品描述</div>
+          <p class="desc">{{ product.description || '暂无描述' }}</p>
         </div>
 
-        <el-divider />
-
-        <div class="seller-section" @click="$router.push(`/user/${product.userId}`)">
+        <div class="seller-card" @click="goSellerProfile">
           <el-avatar :size="48" :src="product.sellerAvatar || undefined">
             {{ product.sellerNickname?.charAt(0) }}
           </el-avatar>
-          <div class="seller-detail">
-            <div class="seller-name">{{ product.sellerNickname }}</div>
-            <div class="seller-meta">
-              <span :class="['credit-badge', sellerCreditTone.className]">信用分 {{ sellerCreditScore }}</span>
-            </div>
+          <div class="seller-meta">
+            <div class="seller-name">{{ product.sellerNickname || '卖家' }}</div>
+            <span :class="['credit-badge', sellerCreditInfo.className]">公开信用等级：{{ sellerCreditInfo.text }}</span>
+            <span class="credit-hint">{{ publicCreditHint }}</span>
           </div>
         </div>
 
-        <el-divider />
-
-        <div class="action-buttons">
-          <el-button @click="toggleFavorite" size="large" round>
-            {{ isFavorited ? '已收藏' : '收藏' }}
-          </el-button>
-          <el-button v-if="!isOwner" size="large" round @click="goChat">联系卖家</el-button>
+        <div class="action-row">
+          <el-button round @click="toggleFavorite">{{ isFavorited ? '已收藏' : '收藏' }}</el-button>
+          <el-button v-if="!isOwner" round @click="goChat">联系卖家</el-button>
           <el-button
+            v-if="!isOwner"
             type="primary"
-            size="large"
             round
+            class="buy-btn"
+            :disabled="purchaseDisabled"
             @click="buyNow"
-            :disabled="product.productStatus !== 1 || isOwner"
-            class="buy-now-btn"
           >
-            {{ buyButtonText }}
+            {{ purchaseButtonText }}
           </el-button>
         </div>
 
-        <div class="report-entry" v-if="!isOwner">
+        <div v-if="!isOwner && (hasExistingActiveOrder || product.productStatus !== 1)" class="status-tip">
+          {{ productStatusTip }}
+        </div>
+
+        <div v-if="!isOwner" class="report-row">
           <el-button link @click="showReportDialog = true">举报该商品</el-button>
         </div>
       </div>
     </div>
 
-    <div class="comments-section">
-      <h3>留言 ({{ messages.length }})</h3>
-      <div class="comment-input" v-if="userStore.isLoggedIn">
-        <el-input
-          v-model="newMessage"
-          placeholder="说点什么..."
-          :rows="2"
-          type="textarea"
-          resize="none"
-        />
+    <div class="comment-card">
+      <div class="section-title">商品留言</div>
+      <div v-if="userStore.isLoggedIn" class="comment-editor">
+        <el-input v-model="newMessage" type="textarea" :rows="2" resize="none" placeholder="说点什么..." />
         <el-button type="primary" @click="sendMessage" :disabled="!newMessage.trim()">发送</el-button>
       </div>
-      <div v-else class="comment-login-tip">
-        <router-link to="/login">登录</router-link> 后参与留言
+      <div v-else class="comment-tip">
+        <router-link to="/login">登录</router-link> 后可参与留言。
       </div>
 
-      <div v-if="messages.length === 0" class="empty-comments">暂无留言，快来留下第一条吧</div>
+      <div v-if="messages.length === 0" class="empty-state">暂无留言</div>
       <div v-else class="comment-list">
         <div v-for="msg in messages" :key="msg.id" class="comment-item">
           <el-avatar :size="36" :src="msg.userAvatar || undefined">{{ msg.userNickname?.charAt(0) }}</el-avatar>
           <div class="comment-body">
-            <div class="comment-header">
+            <div class="comment-head">
               <span class="comment-name">{{ msg.userNickname }}</span>
               <span class="comment-time">{{ formatTime(msg.createTime) }}</span>
             </div>
-            <p class="comment-content">{{ msg.content }}</p>
-            <div v-if="msg.replies && msg.replies.length" class="reply-list">
-              <div v-for="reply in msg.replies" :key="reply.id" class="reply-item">
-                <span class="reply-name">{{ reply.userNickname }}</span>
-                <span v-if="reply.replyUserNickname"> 回复 <span class="reply-name">{{ reply.replyUserNickname }}</span></span>：
-                {{ reply.content }}
-              </div>
-            </div>
+            <div class="comment-text">{{ msg.content }}</div>
           </div>
         </div>
       </div>
     </div>
+
+    <el-dialog v-model="showAddressDialog" title="新增收货地址" width="500px">
+      <el-form ref="addrFormRef" :model="addrForm" :rules="addrRules" label-width="88px">
+        <el-form-item label="收货人" prop="receiverName"><el-input v-model="addrForm.receiverName" /></el-form-item>
+        <el-form-item label="联系电话" prop="receiverPhone"><el-input v-model="addrForm.receiverPhone" /></el-form-item>
+        <el-form-item label="省份" prop="province"><el-input v-model="addrForm.province" /></el-form-item>
+        <el-form-item label="城市" prop="city"><el-input v-model="addrForm.city" /></el-form-item>
+        <el-form-item label="区县"><el-input v-model="addrForm.district" /></el-form-item>
+        <el-form-item label="详细地址" prop="detailAddress"><el-input v-model="addrForm.detailAddress" type="textarea" :rows="2" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showAddressDialog = false">取消</el-button>
+        <el-button type="primary" :loading="savingAddr" @click="saveNewAddress">保存并使用</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="showReportDialog" title="举报商品" width="460px">
+      <el-form label-position="top">
+        <el-form-item label="举报原因">
+          <el-select v-model="reportForm.reasonType" placeholder="请选择原因" style="width:100%;">
+            <el-option label="违禁物品" :value="1" />
+            <el-option label="虚假信息或诈骗" :value="2" />
+            <el-option label="出售假货" :value="3" />
+            <el-option label="骚扰或不当言论" :value="4" />
+            <el-option label="其他" :value="5" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="补充说明">
+          <el-input v-model="reportForm.reasonDetail" type="textarea" :rows="3" placeholder="可补充细节" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showReportDialog = false">取消</el-button>
+        <el-button type="primary" :loading="submittingReport" @click="submitReport">提交举报</el-button>
+      </template>
+    </el-dialog>
   </div>
 
-  <el-dialog v-model="showBuyDialog" title="确认购买" width="480px">
-    <div class="buy-info">
-      <p>商品：{{ product?.title }}</p>
-      <p class="buy-price">价格：<span class="price">￥{{ product?.price }}</span></p>
+  <div v-else class="detail-page container">
+    <div class="comment-card detail-error-card">
+      <div class="section-title">商品信息暂时不可用</div>
+      <p class="desc">{{ pageError || '页面加载失败，请稍后重试。' }}</p>
+      <div class="action-row">
+        <el-button type="primary" round @click="reloadPage">重新加载</el-button>
+        <el-button round @click="router.push('/')">返回首页</el-button>
+      </div>
     </div>
-    <el-form label-width="80px" style="margin-top: 16px;">
-      <el-form-item label="收货地址">
-        <el-select v-model="selectedAddressId" placeholder="请选择收货地址" style="width: 100%">
-          <el-option
-            v-for="address in addresses"
-            :key="address.id"
-            :label="`${address.receiverName} ${address.province}${address.city}${address.district || ''}${address.detailAddress}`"
-            :value="address.id"
-          />
-        </el-select>
-        <div class="add-addr-link">
-          <el-button link @click="showAddressDialog = true">+ 使用新地址</el-button>
-        </div>
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="orderRemark" type="textarea" placeholder="选填" :rows="2" />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="showBuyDialog = false">取消</el-button>
-      <el-button type="primary" @click="confirmBuy" :loading="buying">确认下单</el-button>
-    </template>
-  </el-dialog>
-
-  <el-dialog v-model="showAddressDialog" title="添加收货地址" width="460px" append-to-body class="drawbridge-dialog">
-    <el-form ref="addrFormRef" :model="addrForm" :rules="addrRules" label-width="80px">
-      <el-form-item label="收货人" prop="receiverName">
-        <el-input v-model="addrForm.receiverName" placeholder="姓名" />
-      </el-form-item>
-      <el-form-item label="联系电话" prop="receiverPhone">
-        <el-input v-model="addrForm.receiverPhone" placeholder="手机号" />
-      </el-form-item>
-      <el-row :gutter="10">
-        <el-col :span="12">
-          <el-form-item label="省份" prop="province">
-            <el-input v-model="addrForm.province" placeholder="省" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="城市" prop="city" label-width="50px">
-            <el-input v-model="addrForm.city" placeholder="市" />
-          </el-form-item>
-        </el-col>
-      </el-row>
-      <el-form-item label="区 / 县">
-        <el-input v-model="addrForm.district" placeholder="区 / 县（选填）" />
-      </el-form-item>
-      <el-form-item label="详细地址" prop="detailAddress">
-        <el-input v-model="addrForm.detailAddress" type="textarea" :rows="2" placeholder="街道、楼栋号等" />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="showAddressDialog = false" round>取消</el-button>
-      <el-button class="save-addr-btn" @click="saveNewAddress" :loading="savingAddr" round>保存并使用</el-button>
-    </template>
-  </el-dialog>
-
-  <el-dialog v-model="showReportDialog" title="举报商品" width="420px" class="drawbridge-dialog">
-    <el-form label-position="top">
-      <el-form-item label="举报理由">
-        <el-select v-model="reportForm.reasonType" placeholder="请选择举报理由" style="width: 100%">
-          <el-option label="违禁物品" :value="1" />
-          <el-option label="虚假信息或诈骗" :value="2" />
-          <el-option label="出售假货" :value="3" />
-          <el-option label="骚扰或不当言论" :value="4" />
-          <el-option label="其他" :value="5" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="详情描述">
-        <el-input
-          v-model="reportForm.reasonDetail"
-          type="textarea"
-          :rows="3"
-          placeholder="请提供更多证据或说明..."
-        />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="showReportDialog = false" round>取消</el-button>
-      <el-button type="primary" @click="submitReport" :loading="submittingReport" class="report-submit-btn">
-        提交举报
-      </el-button>
-    </template>
-  </el-dialog>
+  </div>
 </template>
-
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '../stores/user'
 import { addressApi, favoriteApi, messageApi, orderApi, productApi, reportApi, transactionApi } from '../api'
+import { PUBLIC_CREDIT_HINT, resolveUserCreditLevel } from '../utils/creditLevel'
 
 const route = useRoute()
 const router = useRouter()
@@ -223,15 +163,18 @@ const messages = ref([])
 const newMessage = ref('')
 const isFavorited = ref(false)
 const currentIndex = ref(0)
-const showBuyDialog = ref(false)
-const addresses = ref([])
+const showReportDialog = ref(false)
+const showAddressDialog = ref(false)
+const buying = ref(false)
+const savingAddr = ref(false)
+const submittingReport = ref(false)
 const selectedAddressId = ref(null)
 const orderRemark = ref('')
-const buying = ref(false)
-
-const showAddressDialog = ref(false)
+const addresses = ref([])
+const existingActiveOrder = ref(null)
 const addrFormRef = ref()
-const savingAddr = ref(false)
+const pageError = ref('')
+
 const addrForm = reactive({
   receiverName: '',
   receiverPhone: '',
@@ -242,8 +185,6 @@ const addrForm = reactive({
   isDefault: 0
 })
 
-const showReportDialog = ref(false)
-const submittingReport = ref(false)
 const reportForm = reactive({
   reasonType: null,
   reasonDetail: ''
@@ -260,82 +201,117 @@ const addrRules = {
   detailAddress: [{ required: true, message: '请输入详细地址', trigger: 'blur' }]
 }
 
+const qualityMap = { 1: '全新', 2: '几乎全新', 3: '轻微使用', 4: '明显使用', 5: '其他' }
+const tradeModeMap = { 1: '邮寄', 2: '自提/面交', 3: '邮寄/自提均可' }
+const publicCreditHint = PUBLIC_CREDIT_HINT
+const riskReasonTextMap = {
+  REAL_NAME_REQUIRED: '请先完成实名认证后，再继续提交订单。',
+  NEW_ACCOUNT: '为保障交易安全，当前交易信息暂未通过平台校验，本次下单暂不能继续。',
+  LOW_HISTORY: '为保障交易安全，当前交易信息暂未通过平台校验，本次下单暂不能继续。',
+  MID_RISK_AMOUNT_LIMIT: '本次交易金额较高，平台暂未通过此次下单，请核对交易信息后稍后再试。',
+  HIGH_RISK_BUYER: '为保障交易安全，当前交易信息暂未通过平台校验，本次下单暂不能继续。',
+  HIGH_RISK_SELLER: '该商品的卖家或交易信息存在一定风险，请仔细核对后谨慎继续。',
+  HIGH_AMOUNT: '本次交易金额较高，请先确认商品信息、卖家信息与交付方式，再谨慎继续。'
+}
+
 const currentImage = computed(() => {
-  if (!product.value?.images?.length) {
-    return product.value?.coverImage || ''
-  }
-  return product.value.images[currentIndex.value]?.imageUrl || product.value?.coverImage || ''
+  if (!product.value) return ''
+  if (!product.value.images?.length) return product.value.coverImage || ''
+  return product.value.images[currentIndex.value]?.imageUrl || product.value.coverImage || ''
 })
 
-const isOwner = computed(() => userStore.userId && product.value?.userId === userStore.userId)
-
-const qualityMap = { 1: '全新', 2: '几乎全新', 3: '轻微使用', 4: '明显使用', 5: '其他' }
-const tradeModeMap = { 1: '邮寄', 2: '自提 / 面交', 3: '邮寄 / 自提均可' }
-
+const isOwner = computed(() => !!userStore.userId && product.value?.userId === userStore.userId)
+const hasExistingActiveOrder = computed(() => !!existingActiveOrder.value?.id)
 const qualityText = computed(() => qualityMap[product.value?.quality] || '其他')
 const qualityType = computed(() => (product.value?.quality <= 2 ? 'success' : 'info'))
 const tradeModeText = computed(() => tradeModeMap[product.value?.tradeMode] || '邮寄')
-const sellerCreditScore = computed(() => product.value?.sellerCreditScore ?? 0)
-const sellerCreditTone = computed(() => getCreditTone(sellerCreditScore.value))
-const buyButtonText = computed(() => {
-  if (product.value?.productStatus === 3) return '已售出'
-  if (product.value?.productStatus === 2) return '已下架'
-  if (isOwner.value) return '自己的商品'
-  return '立即购买'
+const sellerCreditScore = computed(() => Number(product.value?.sellerCreditScore ?? 0))
+const sellerCreditInfo = computed(() => resolveUserCreditLevel(sellerCreditScore.value))
+const productStatusText = computed(() => {
+  return {
+    2: '已下架',
+    3: '已售出'
+  }[product.value?.productStatus] || ''
+})
+const productStatusTagType = computed(() => (product.value?.productStatus === 3 ? 'danger' : 'warning'))
+const purchaseButtonText = computed(() => {
+  if (hasExistingActiveOrder.value) {
+    return existingActiveOrder.value?.orderStatus === 0 ? '继续支付' : '查看订单'
+  }
+  return {
+    1: '立即购买',
+    2: '已下架',
+    3: '已售出'
+  }[product.value?.productStatus] || '立即购买'
+})
+const purchaseDisabled = computed(() => !hasExistingActiveOrder.value && product.value?.productStatus !== 1)
+const productStatusTip = computed(() => {
+  if (hasExistingActiveOrder.value) {
+    return existingActiveOrder.value?.orderStatus === 0
+      ? '你已创建该商品的待支付订单，请先完成支付或返回订单详情继续处理。'
+      : '你已创建该商品的进行中订单，可前往订单详情继续处理。'
+  }
+  return {
+    2: '该商品当前已下架，暂时无法购买。',
+    3: '该商品已完成支付并标记为已售出，无法再购买。'
+  }[product.value?.productStatus] || ''
 })
 
-function getCreditTone(score) {
-  if (score >= 100) {
-    return { className: 'credit-badge--safe' }
+onMounted(async () => {
+  await initializePage()
+})
+
+async function initializePage() {
+  pageError.value = ''
+  try {
+    await loadProduct()
+    await loadExistingActiveOrder()
+    await loadMessages()
+  } catch (error) {
+    console.error(error)
+    pageError.value = error.response?.data?.message || '商品详情加载失败，请稍后重试。'
   }
-  if (score >= 60) {
-    return { className: 'credit-badge--medium' }
-  }
-  return { className: 'credit-badge--danger' }
 }
 
-onMounted(() => {
-  loadProduct()
-  loadMessages()
-})
-
 async function loadProduct() {
+  const response = await productApi.detail(route.params.id)
+  product.value = response.data
+  if (userStore.isLoggedIn) {
+    const favoriteResponse = await favoriteApi.check(route.params.id)
+    isFavorited.value = favoriteResponse.data.isFavorited
+  }
+}
+
+async function loadExistingActiveOrder() {
+  existingActiveOrder.value = null
+  if (!userStore.isLoggedIn || isOwner.value || !product.value?.id) return
   try {
-    const res = await productApi.detail(route.params.id)
-    product.value = res.data
-    if (userStore.isLoggedIn) {
-      const favRes = await favoriteApi.check(route.params.id)
-      isFavorited.value = favRes.data.isFavorited
-    }
+    const response = await orderApi.buyerOrders({ pageNum: 1, pageSize: 100 })
+    const orderList = response.data?.list || []
+    existingActiveOrder.value = orderList.find(item =>
+      item.productId === product.value.id && [0, 1, 2, 5].includes(item.orderStatus)
+    ) || null
   } catch (error) {
-    console.error('加载商品详情失败:', error)
+    console.error(error)
   }
 }
 
 async function loadMessages() {
   try {
-    const res = await messageApi.getByProduct(route.params.id)
-    messages.value = res.data || []
+    const response = await messageApi.getByProduct(route.params.id)
+    messages.value = response.data || []
   } catch (error) {
-    console.error('加载留言失败:', error)
+    console.error(error)
+    messages.value = []
   }
 }
 
 async function sendMessage() {
   if (!newMessage.value.trim()) return
-
-  try {
-    await messageApi.send({
-      productId: Number(route.params.id),
-      content: newMessage.value,
-      parentId: 0
-    })
-    newMessage.value = ''
-    await loadMessages()
-    ElMessage.success('留言成功')
-  } catch (error) {
-    console.error('发送留言失败:', error)
-  }
+  await messageApi.send({ productId: Number(route.params.id), content: newMessage.value, parentId: 0 })
+  newMessage.value = ''
+  await loadMessages()
+  ElMessage.success('留言成功')
 }
 
 async function toggleFavorite() {
@@ -343,13 +319,13 @@ async function toggleFavorite() {
     router.push('/login')
     return
   }
+  const response = await favoriteApi.toggle(route.params.id)
+  isFavorited.value = response.data.isFavorited
+}
 
-  try {
-    const res = await favoriteApi.toggle(route.params.id)
-    isFavorited.value = res.data.isFavorited
-  } catch (error) {
-    console.error('收藏操作失败:', error)
-  }
+function goSellerProfile() {
+  if (!product.value?.userId) return
+  router.push(`/user/${product.value.userId}`)
 }
 
 function goChat() {
@@ -357,120 +333,164 @@ function goChat() {
     router.push('/login')
     return
   }
-
-  router.push({
-    path: '/chat',
-    query: {
-      userId: product.value.userId,
-      productId: product.value.id
-    }
-  })
+  router.push({ path: '/chat', query: { userId: product.value.userId, productId: product.value.id } })
 }
 
 async function buyNow() {
+  if (buying.value) return
+
   if (!userStore.isLoggedIn) {
     router.push('/login')
     return
   }
 
-  try {
-    const res = await addressApi.list()
-    addresses.value = res.data || []
-    if (addresses.value.length > 0) {
-      const defaultAddress = addresses.value.find(item => item.isDefault === 1)
-      selectedAddressId.value = defaultAddress ? defaultAddress.id : addresses.value[0].id
-    }
-    showBuyDialog.value = true
-  } catch (error) {
-    console.error('加载地址失败:', error)
-  }
-}
-
-async function confirmBuy() {
-  if (!selectedAddressId.value) {
-    ElMessage.warning('请选择收货地址')
+  if (hasExistingActiveOrder.value) {
+    router.push(`/order/${existingActiveOrder.value.id}`)
     return
   }
 
-  buying.value = true
+  const response = await addressApi.list()
+  addresses.value = response.data || []
+  if (addresses.value.length > 0) {
+    const defaultAddress = addresses.value.find(item => item.isDefault === 1)
+    selectedAddressId.value = defaultAddress ? defaultAddress.id : addresses.value[0].id
+  }
 
+  if (!selectedAddressId.value) {
+    showAddressDialog.value = true
+    ElMessage.warning('请先新增收货地址')
+    return
+  }
+
+  await confirmBuy()
+}
+
+async function confirmBuy() {
+  if (buying.value) return
+
+  buying.value = true
   try {
     try {
-      await transactionApi.verify({
-        productId: product.value.id,
-        transactionAmount: Number(product.value.price)
-      })
+      const response = await submitCreateOrder(false)
+      const order = resolveCreatedOrder(response)
+      if (!order?.id) {
+        throw new Error('未获取到订单信息')
+      }
+      existingActiveOrder.value = order
+      ElMessage.success('下单成功，请完成支付')
+      router.push(`/order/${order.id}`)
+      return
     } catch (error) {
-      if (error.response && error.response.status === 403) {
-        ElMessageBox.alert(
-          `<div style="color: #E64141; font-weight: 500;">
-            <p style="font-size: 18px; margin-bottom: 12px; font-weight: 600;">⚠️ 高危拦截</p>
-            <p>${error.response.data?.message || '检测到当前账号存在高风险异常行为，本次交易已被冻结。'}</p>
-            <p>为保护资金安全，请联系客服处理后再尝试下单。</p>
-          </div>`,
-          'AI 安全中枢提示',
+      const responseData = error.response?.data || {}
+      if (responseData.requestId) {
+        console.debug('[transaction-create-order]', responseData.requestId, responseData)
+      }
+      if (error.response?.status === 403) {
+        await ElMessageBox.alert(
+          resolveRiskReasonText(responseData, '为保障交易安全，当前交易暂无法继续，请核对交易信息后稍后再试。'),
+          '交易提示',
           {
-            dangerouslyUseHTMLString: true,
             confirmButtonText: '我知道了',
-            type: 'error',
-            center: true
+            customClass: 'trade-risk-dialog'
           }
         )
         return
       }
-      
-      if (error.response && error.response.status === 409) {
+      if (error.response?.status === 409) {
         try {
           await ElMessageBox.confirm(
-            `<div style="color: #E64141; font-weight: 500;">
-              <p style="font-size: 18px; margin-bottom: 12px; font-weight: 600;">🚨 反诈骗高危提醒</p>
-              <p>${error.response.data?.message || '该卖家信用极低，存在较高交易风险，系统建议您终止交易！'}</p>
-              <p>如果您执意继续购买，可能面临资金损失风险。</p>
-            </div>`,
-            '安全警告 (请二次确认)',
+            resolveRiskReasonText(responseData, '该商品的交易信息需要进一步确认，请核对商品、卖家与交付方式后谨慎继续。'),
+            '交易风险提醒',
             {
-              dangerouslyUseHTMLString: true,
-              confirmButtonText: '继续购买 (风险自担)',
-              cancelButtonText: '终止交易',
-              type: 'warning',
-              center: true
+              confirmButtonText: '继续下单',
+              cancelButtonText: '暂不继续',
+              customClass: 'trade-risk-dialog'
             }
-          );
-          // 如果用户点击了“继续购买”，就跳过验证，继续往下走执行真正的 orderApi.create
-        } catch (cancelErr) {
-          // 用户点击了取消交易，直接终止当前函数
-          return;
+          )
+          const response = await submitCreateOrder(true)
+          const order = resolveCreatedOrder(response)
+          if (!order?.id) {
+            throw new Error('未获取到订单信息')
+          }
+          existingActiveOrder.value = order
+          ElMessage.success('下单成功，请完成支付')
+          router.push(`/order/${order.id}`)
+          return
+        } catch (cancelError) {
+          if (cancelError === 'cancel' || cancelError === 'close' || cancelError === 'esc') {
+            return
+          }
+          throw cancelError
         }
-      } else {
-          // 其他网络错误等
-          throw error;
       }
+      throw error
     }
-
-    const res = await orderApi.create({
-      productId: product.value.id,
-      addressId: selectedAddressId.value,
-      remark: orderRemark.value
-    })
-
-    ElMessage.success('下单成功')
-    showBuyDialog.value = false
-    router.push(`/order/${res.data.id}`)
   } catch (error) {
-    if (error.response?.status !== 403) {
-      console.error('购买流程异常:', error)
+    if (error.response?.status !== 403 && error.response?.status !== 409) {
+      if (isDuplicateOrderError(error)) {
+        await loadExistingActiveOrder()
+        if (existingActiveOrder.value?.id) {
+          router.push(`/order/${existingActiveOrder.value.id}`)
+          return
+        }
+      }
+      ElMessage.error(error.response?.data?.message || error.message || '服务繁忙，请稍后重试')
     }
   } finally {
     buying.value = false
   }
 }
 
+function submitCreateOrder(riskConfirmed) {
+  return transactionApi.createOrder({
+    productId: product.value.id,
+    addressId: selectedAddressId.value,
+    remark: orderRemark.value,
+    riskConfirmed
+  })
+}
+
+function resolveCreatedOrder(response) {
+  if (!response) return null
+  return response.order || response.data?.order || null
+}
+
+function resolveRiskReasonText(responseData, fallbackText) {
+  if (responseData?.riskReasonCode && riskReasonTextMap[responseData.riskReasonCode]) {
+    return riskReasonTextMap[responseData.riskReasonCode]
+  }
+  if (responseData?.riskReasonText) {
+    return responseData.riskReasonText
+  }
+  return fallbackText
+}
+
+function isDuplicateOrderError(error) {
+  const message = error.response?.data?.message || error.message || ''
+  return typeof message === 'string' && message.includes('待处理订单')
+}
+
+async function saveNewAddress() {
+  const valid = await addrFormRef.value.validate().catch(() => false)
+  if (!valid) return
+  savingAddr.value = true
+  try {
+    const response = await addressApi.add(addrForm)
+    const listResponse = await addressApi.list()
+    addresses.value = listResponse.data || []
+    selectedAddressId.value = response.data?.id || addresses.value[0]?.id || null
+    showAddressDialog.value = false
+    ElMessage.success('地址已保存')
+  } finally {
+    savingAddr.value = false
+  }
+}
+
 async function submitReport() {
   if (!reportForm.reasonType) {
-    ElMessage.warning('请选择举报理由')
+    ElMessage.warning('请选择举报原因')
     return
   }
-
   submittingReport.value = true
   try {
     await reportApi.submit({
@@ -480,105 +500,72 @@ async function submitReport() {
       reasonType: reportForm.reasonType,
       reasonDetail: reportForm.reasonDetail
     })
-    ElMessage.success('举报成功')
+    ElMessage.success('举报已提交')
     showReportDialog.value = false
     reportForm.reasonType = null
     reportForm.reasonDetail = ''
-  } catch (error) {
-    console.error('提交举报失败:', error)
-    ElMessage.error(error.response?.data?.message || '举报提交失败，请稍后重试')
   } finally {
     submittingReport.value = false
   }
 }
 
-async function saveNewAddress() {
-  const valid = await addrFormRef.value.validate().catch(() => false)
-  if (!valid) return
-
-  savingAddr.value = true
-  try {
-    const res = await addressApi.add(addrForm)
-    ElMessage.success('地址添加成功')
-
-    const addrRes = await addressApi.list()
-    addresses.value = addrRes.data || []
-
-    if (res.data && res.data.id) {
-      selectedAddressId.value = res.data.id
-    }
-
-    showAddressDialog.value = false
-    Object.assign(addrForm, {
-      receiverName: '',
-      receiverPhone: '',
-      province: '',
-      city: '',
-      district: '',
-      detailAddress: '',
-      isDefault: 0
-    })
-  } catch (error) {
-    console.error('添加地址失败:', error)
-  } finally {
-    savingAddr.value = false
-  }
-}
-
 function formatTime(time) {
-  if (!time) return ''
+  if (!time) return '-'
   return new Date(time).toLocaleString('zh-CN')
 }
-</script>
 
+function reloadPage() {
+  initializePage()
+}
+</script>
 <style scoped>
 .detail-page {
   padding: 24px 20px 40px;
 }
 
-.detail-content {
-  display: flex;
-  gap: 32px;
-  background: var(--bg-white);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-  box-shadow: var(--shadow-sm);
+.detail-card,
+.comment-card {
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
-.detail-images {
-  width: 420px;
-  flex-shrink: 0;
+.detail-card {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 28px;
+  padding: 24px;
+}
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .main-image {
   width: 100%;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: #f5f5f5;
-}
-
-.main-image img {
-  width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
+  border-radius: 16px;
+  background: #f5f7fa;
 }
 
-.image-list {
+.thumb-list {
   display: flex;
   gap: 8px;
-  margin-top: 12px;
   overflow-x: auto;
 }
 
 .thumb {
-  width: 64px;
-  height: 64px;
-  border-radius: 6px;
-  overflow: hidden;
-  cursor: pointer;
+  width: 72px;
+  height: 72px;
   border: 2px solid transparent;
-  transition: border-color 0.2s;
-  flex-shrink: 0;
+  border-radius: 12px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
 }
 
 .thumb.active {
@@ -591,88 +578,80 @@ function formatTime(time) {
   object-fit: cover;
 }
 
-.detail-info {
-  flex: 1;
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.product-title {
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.4;
-  margin-bottom: 12px;
-}
-
-.price-section {
-  margin-bottom: 16px;
-}
-
-.price-big {
+.title {
   font-size: 28px;
-  color: var(--danger-color);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.price {
+  font-size: 32px;
+  color: #e11d48;
   font-weight: 700;
 }
 
-.price-big::before {
-  content: '￥';
-  font-size: 18px;
-}
-
-.price-original {
-  margin-left: 8px;
-  color: var(--text-quaternary);
+.origin-price {
+  color: #94a3b8;
   text-decoration: line-through;
 }
 
-.info-tags {
+.tag-row,
+.action-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.desc-section h3 {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 8px;
-  color: var(--text-primary);
+.section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 10px;
 }
 
-.desc-section p {
-  font-size: 14px;
-  color: var(--text-secondary);
+.desc {
+  margin: 0;
+  color: #475569;
   line-height: 1.8;
   white-space: pre-wrap;
 }
 
-.seller-section {
+.seller-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  border-radius: var(--radius-md);
+  padding: 14px;
+  border-radius: 16px;
+  background: #f8fafc;
   cursor: pointer;
-  transition: background 0.2s;
-}
-
-.seller-section:hover {
-  background: var(--bg-color);
-}
-
-.seller-detail {
-  flex: 1;
-  overflow: hidden;
-}
-
-.seller-name {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 6px;
 }
 
 .seller-meta {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.credit-hint {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.seller-name {
+  font-weight: 700;
 }
 
 .credit-badge {
@@ -704,111 +683,47 @@ function formatTime(time) {
   border-color: #f2b8ae;
 }
 
-.report-entry {
+.buy-btn {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+}
+
+.report-row {
   text-align: right;
-  margin-top: 16px;
 }
 
-.report-entry .el-button {
-  color: var(--text-quaternary);
-  font-size: 12px;
+.status-tip {
+  color: #b45309;
+  font-size: 13px;
+  line-height: 1.7;
 }
 
-.report-entry .el-button:hover {
-  color: var(--drawbridge-red);
-}
-
-.report-submit-btn {
-  width: 140px;
-  height: 44px;
-  border-radius: 20px !important;
-  background-color: var(--drawbridge-red) !important;
-  border-color: var(--drawbridge-red) !important;
-  color: #fff !important;
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgba(235, 59, 62, 0.2);
-  transition: all 0.3s;
-}
-
-.report-submit-btn:hover {
-  background-color: #d63639 !important;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(235, 59, 62, 0.3);
-}
-
-.action-buttons {
-  display: flex;
-  gap: 12px;
-}
-
-.action-buttons .el-button {
-  flex: 1;
-  height: 48px;
-  font-size: 16px;
-}
-
-.buy-now-btn {
-  background-color: var(--drawbridge-red) !important;
-  border-color: var(--drawbridge-red) !important;
-  color: #ffffff !important;
-}
-
-.buy-now-btn:hover {
-  background-color: #e33e41 !important;
-  border-color: #e33e41 !important;
-}
-
-.buy-now-btn.is-disabled {
-  background-color: #f7c6c7 !important;
-  border-color: #f7c6c7 !important;
-}
-
-.comments-section {
-  background: var(--bg-white);
-  border-radius: var(--radius-lg);
-  padding: 24px;
+.comment-card {
   margin-top: 24px;
-  box-shadow: var(--shadow-sm);
+  padding: 24px;
 }
 
-.comments-section h3 {
-  font-size: 18px;
-  font-weight: 600;
-  margin-bottom: 20px;
+.detail-error-card {
+  margin-top: 0;
+  text-align: center;
 }
 
-.comment-input {
-  display: flex;
+.comment-editor {
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 12px;
-  margin-bottom: 20px;
-  align-items: flex-end;
+  margin-bottom: 16px;
 }
 
-.comment-input .el-input {
-  flex: 1;
-}
-
-.comment-login-tip {
-  text-align: center;
-  padding: 12px;
-  color: var(--text-tertiary);
-  font-size: 14px;
-}
-
-.comment-login-tip a {
-  color: var(--primary-color);
-}
-
-.empty-comments {
-  text-align: center;
-  padding: 32px;
-  color: var(--text-quaternary);
+.comment-tip,
+.empty-state {
+  color: #64748b;
 }
 
 .comment-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .comment-item {
@@ -820,101 +735,57 @@ function formatTime(time) {
   flex: 1;
 }
 
-.comment-header {
+.comment-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .comment-name {
-  font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .comment-time {
+  color: #94a3b8;
   font-size: 12px;
-  color: var(--text-quaternary);
 }
 
-.comment-content {
-  font-size: 14px;
-  color: var(--text-secondary);
-  line-height: 1.6;
+.comment-text {
+  color: #475569;
+  line-height: 1.7;
 }
 
-.reply-list {
-  background: var(--bg-color);
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+:deep(.trade-risk-dialog) .el-message-box {
+  border-radius: 20px;
+  padding: 8px 8px 4px;
 }
 
-.reply-name {
-  color: var(--primary-color);
-  font-weight: 500;
-}
-
-.buy-price {
-  margin-top: 8px;
-}
-
-.price {
-  color: var(--danger-color);
+:deep(.trade-risk-dialog) .el-message-box__title {
+  font-size: 18px;
   font-weight: 700;
+  color: #0f172a;
 }
 
-.add-addr-link {
-  text-align: right;
-  margin-top: 4px;
+:deep(.trade-risk-dialog) .el-message-box__content {
+  color: #475569;
+  line-height: 1.8;
 }
 
-.add-addr-link .el-button {
-  color: #666 !important;
-  font-size: 13px;
-  padding: 0;
-}
-
-.add-addr-link .el-button:hover {
-  color: #1c1c1e !important;
-}
-
-:deep(.drawbridge-dialog) {
-  border-radius: 20px !important;
-  overflow: hidden;
-}
-
-:deep(.drawbridge-dialog .el-dialog__header) {
-  padding-bottom: 0;
-}
-
-.save-addr-btn {
-  background-color: #1c1c1e !important;
-  border-color: #1c1c1e !important;
-  color: #ffffff !important;
-}
-
-.save-addr-btn:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+:deep(.trade-risk-dialog) .el-message-box__btns {
+  padding-top: 8px;
 }
 
 @media (max-width: 768px) {
-  .detail-content {
-    flex-direction: column;
+  .detail-card {
+    grid-template-columns: 1fr;
   }
 
-  .detail-images {
-    width: 100%;
-  }
-
-  .action-buttons {
-    flex-direction: column;
+  .comment-editor {
+    grid-template-columns: 1fr;
   }
 }
 </style>
+
+
+
+

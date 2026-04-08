@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cargoco.mapper.OrderDemoLogisticsMapper">
+
+    <resultMap id="BaseResultMap" type="com.cargoco.entity.OrderDemoLogistics">
+        <id column="id" property="id"/>
+        <result column="order_id" property="orderId"/>
+        <result column="tracking_no" property="trackingNo"/>
+        <result column="carrier_name" property="carrierName"/>
+        <result column="origin_city" property="originCity"/>
+        <result column="destination_city" property="destinationCity"/>
+        <result column="logistics_stage" property="logisticsStage"/>
+        <result column="next_visible_at" property="nextVisibleAt"/>
+        <result column="last_advanced_at" property="lastAdvancedAt"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT *
+        FROM order_demo_logistics
+        WHERE id = #{id}
+    </select>
+
+    <select id="findByOrderId" resultMap="BaseResultMap">
+        SELECT *
+        FROM order_demo_logistics
+        WHERE order_id = #{orderId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO order_demo_logistics (
+            order_id,
+            tracking_no,
+            carrier_name,
+            origin_city,
+            destination_city,
+            logistics_stage,
+            next_visible_at,
+            last_advanced_at
+        ) VALUES (
+            #{orderId},
+            #{trackingNo},
+            #{carrierName},
+            #{originCity},
+            #{destinationCity},
+            #{logisticsStage},
+            #{nextVisibleAt},
+            #{lastAdvancedAt}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE order_demo_logistics
+        <set>
+            <if test="trackingNo != null">tracking_no = #{trackingNo},</if>
+            <if test="carrierName != null">carrier_name = #{carrierName},</if>
+            <if test="originCity != null">origin_city = #{originCity},</if>
+            <if test="destinationCity != null">destination_city = #{destinationCity},</if>
+            <if test="logisticsStage != null">logistics_stage = #{logisticsStage},</if>
+            <if test="nextVisibleAt != null">next_visible_at = #{nextVisibleAt},</if>
+            <if test="nextVisibleAt == null">next_visible_at = NULL,</if>
+            <if test="lastAdvancedAt != null">last_advanced_at = #{lastAdvancedAt},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+</mapper>

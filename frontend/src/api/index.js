@@ -1,6 +1,5 @@
 import request from '../utils/request'
 
-// ==================== 用户接口 ====================
 export const userApi = {
   login: (data) => request.post('/api/user/login', data),
   register: (data) => request.post('/api/user/register', data),
@@ -10,7 +9,6 @@ export const userApi = {
   updatePassword: (data) => request.put('/api/user/password', data),
 }
 
-// ==================== 商品接口 ====================
 export const productApi = {
   list: (params) => request.get('/api/product/list', { params }),
   search: (params) => request.get('/api/product/search', { params }),
@@ -22,13 +20,11 @@ export const productApi = {
   myProducts: () => request.get('/api/product/my'),
 }
 
-// ==================== 分类接口 ====================
 export const categoryApi = {
   list: () => request.get('/api/category/list'),
   tree: () => request.get('/api/category/tree'),
 }
 
-// ==================== 订单接口 ====================
 export const orderApi = {
   create: (data) => request.post('/api/order/create', data),
   detail: (id) => request.get(`/api/order/detail/${id}`),
@@ -36,51 +32,50 @@ export const orderApi = {
   ship: (id) => request.put(`/api/order/ship/${id}`),
   receive: (id) => request.put(`/api/order/receive/${id}`),
   cancel: (id, reason) => request.put(`/api/order/cancel/${id}`, { reason }),
+  applyRefund: (id, reason) => request.put(`/api/order/refund/apply/${id}`, { reason }),
+  approveRefund: (id) => request.put(`/api/order/refund/approve/${id}`),
+  rejectRefund: (id, reason) => request.put(`/api/order/refund/reject/${id}`, { reason }),
   buyerOrders: (params) => request.get('/api/order/buyer', { params }),
   sellerOrders: (params) => request.get('/api/order/seller', { params }),
 }
 
-// ==================== 留言接口 ====================
 export const messageApi = {
   send: (data) => request.post('/api/message/send', data),
   getByProduct: (productId) => request.get(`/api/message/product/${productId}`),
   delete: (id) => request.delete(`/api/message/delete/${id}`),
 }
 
-// ==================== 评价接口 ====================
 export const reviewApi = {
   add: (data) => request.post('/api/review/add', data),
   getByUser: (userId) => request.get(`/api/review/user/${userId}`),
   getByOrder: (orderId) => request.get(`/api/review/order/${orderId}`),
 }
 
-// ==================== 收藏接口 ====================
 export const favoriteApi = {
   toggle: (productId) => request.post(`/api/favorite/toggle/${productId}`),
   list: () => request.get('/api/favorite/list'),
   check: (productId) => request.get(`/api/favorite/check/${productId}`),
 }
 
-// ==================== 举报接口 ====================
 export const reportApi = {
   submit: (data) => request.post('/api/report/submit', data),
 }
 
-// ==================== 通知接口 ====================
 export const noticeApi = {
   list: () => request.get('/api/notice/list'),
   myNotices: () => request.get('/api/notice/my'),
+  transactionList: () => request.get('/api/notice/transactions'),
   markRead: (id) => request.put(`/api/notice/read/${id}`),
   markAllRead: () => request.put('/api/notice/readAll'),
+  markAllTransactionRead: () => request.put('/api/notice/transactions/readAll'),
   unreadCount: () => request.get('/api/notice/unreadCount'),
+  transactionUnreadCount: () => request.get('/api/notice/transactions/unreadCount'),
 }
 
-// ==================== 轮播图接口 ====================
 export const bannerApi = {
   list: () => request.get('/api/banner/list'),
 }
 
-// ==================== 文件上传接口 ====================
 export const fileApi = {
   upload: (file) => {
     const formData = new FormData()
@@ -91,7 +86,6 @@ export const fileApi = {
   }
 }
 
-// ==================== 管理后台接口 ====================
 export const adminApi = {
   dashboard: () => request.get('/api/admin/dashboard'),
   userList: (params) => request.get('/api/admin/user/list', { params }),
@@ -100,8 +94,11 @@ export const adminApi = {
   auditProduct: (id, data) => request.put(`/api/admin/product/audit/${id}`, data),
   deleteProduct: (id) => request.delete(`/api/admin/product/delete/${id}`),
   orderList: (params) => request.get('/api/admin/order/list', { params }),
+  orderDetail: (id) => request.get(`/api/admin/order/detail/${id}`),
+  orderDelete: (id) => request.delete(`/api/admin/order/delete/${id}`),
   reportList: (params) => request.get('/api/admin/report/list', { params }),
   handleReport: (id, data) => request.put(`/api/admin/report/handle/${id}`, data),
+  riskAuditList: (params) => request.get('/api/admin/risk-audit/list', { params }),
   noticeList: (params) => request.get('/api/admin/notice/list', { params }),
   addNotice: (data) => request.post('/api/admin/notice/add', data),
   updateNotice: (data) => request.put('/api/admin/notice/update', data),
@@ -112,12 +109,11 @@ export const adminApi = {
   initData: () => request.post('/api/admin/init-data'),
 }
 
-// ==================== 交易风控接口 ====================
 export const transactionApi = {
   verify: (data) => request.post('/api/transaction/verify', data),
+  createOrder: (data) => request.post('/api/transaction/create-order', data),
 }
 
-// ==================== 私聊接口 ====================
 export const chatApi = {
   history: (params) => request.get('/api/chat/history', { params }),
   contacts: () => request.get('/api/chat/contacts'),
@@ -125,7 +121,6 @@ export const chatApi = {
   markRead: (senderId) => request.put('/api/chat/read', null, { params: { senderId } }),
 }
 
-// ==================== 地址接口 ====================
 export const addressApi = {
   list: () => request.get('/api/address/list'),
   add: (data) => request.post('/api/address/add', data),

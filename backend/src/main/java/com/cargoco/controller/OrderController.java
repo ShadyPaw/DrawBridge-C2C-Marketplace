@@ -5,7 +5,14 @@ import com.cargoco.common.Result;
 import com.cargoco.entity.OrderInfo;
 import com.cargoco.service.OrderService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.Map;
@@ -74,6 +81,39 @@ public class OrderController {
             Long userId = (Long) request.getAttribute("userId");
             orderService.cancel(id, userId, params.get("reason"));
             return Result.success("取消成功", null);
+        } catch (RuntimeException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @PutMapping("/refund/apply/{id}")
+    public Result<?> applyRefund(@PathVariable Long id, @RequestBody Map<String, String> params, HttpServletRequest request) {
+        try {
+            Long userId = (Long) request.getAttribute("userId");
+            orderService.applyRefund(id, userId, params.get("reason"));
+            return Result.success("申请退款成功", null);
+        } catch (RuntimeException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @PutMapping("/refund/approve/{id}")
+    public Result<?> approveRefund(@PathVariable Long id, HttpServletRequest request) {
+        try {
+            Long userId = (Long) request.getAttribute("userId");
+            orderService.approveRefund(id, userId);
+            return Result.success("已同意退款", null);
+        } catch (RuntimeException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @PutMapping("/refund/reject/{id}")
+    public Result<?> rejectRefund(@PathVariable Long id, @RequestBody Map<String, String> params, HttpServletRequest request) {
+        try {
+            Long userId = (Long) request.getAttribute("userId");
+            orderService.rejectRefund(id, userId, params.get("reason"));
+            return Result.success("已拒绝退款", null);
         } catch (RuntimeException e) {
             return Result.error(e.getMessage());
         }

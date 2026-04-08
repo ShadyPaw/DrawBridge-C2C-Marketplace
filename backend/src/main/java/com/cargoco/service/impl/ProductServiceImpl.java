@@ -26,6 +26,11 @@ public class ProductServiceImpl implements ProductService {
     private ProductImageMapper productImageMapper;
 
     @Override
+    public Product getById(Long id) {
+        return productMapper.findById(id);
+    }
+
+    @Override
     @Transactional
     public Product publish(Product product, List<String> imageUrls) {
         product.setProductStatus(1);
@@ -91,6 +96,11 @@ public class ProductServiceImpl implements ProductService {
         if (!product.getUserId().equals(userId)) {
             throw new RuntimeException("无权删除此商品");
         }
+        productMapper.deleteById(id);
+    }
+
+    @Override
+    public void delete(Long id) {
         productMapper.deleteById(id);
     }
 

@@ -41,9 +41,13 @@
         SELECT <include refid="Base_Column_List"/> FROM `user` WHERE phone = #{phone} AND deleted = 0
     </select>
 
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM `user` WHERE id_card = #{idCard} AND deleted = 0
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO `user` (username, password, nickname, avatar, phone, email, gender, status, role, credit_score, user_level)
-        VALUES (#{username}, #{password}, #{nickname}, #{avatar}, #{phone}, #{email}, #{gender}, #{status}, #{role}, #{creditScore}, #{userLevel})
+        INSERT INTO `user` (username, password, nickname, avatar, phone, email, gender, real_name, id_card, status, role, credit_score, user_level)
+        VALUES (#{username}, #{password}, #{nickname}, #{avatar}, #{phone}, #{email}, #{gender}, #{realName}, #{idCard}, #{status}, #{role}, #{creditScore}, #{userLevel})
     </insert>
 
     <update id="update">

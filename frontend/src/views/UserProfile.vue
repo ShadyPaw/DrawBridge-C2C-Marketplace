@@ -1,10 +1,11 @@
-﻿<template>
-  <div class="user-profile container" v-if="user">
+<template>
+  <div v-if="user" class="user-profile container">
     <div class="profile-header card">
       <el-avatar :size="88" :src="user.avatar || undefined">{{ user.nickname?.charAt(0) }}</el-avatar>
       <h2>{{ user.nickname }}</h2>
       <div class="profile-badges">
-        <span :class="['credit-badge', creditTone.className]">信用分 {{ displayCreditScore }}</span>
+        <span :class="['credit-badge', creditInfo.className]">公开信用等级：{{ creditInfo.text }}</span>
+        <span :class="['verify-badge', verified ? 'verify-badge--ok' : 'verify-badge--pending']">{{ verified ? '已实名' : '未实名' }}</span>
         <el-button
           v-if="user?.id && userStore.userId !== user.id"
           class="chat-btn"
@@ -14,7 +15,8 @@
           私聊
         </el-button>
       </div>
-      <div class="profile-actions" v-if="userStore.userId && userStore.userId !== user?.id">
+      <p class="credit-hint">{{ publicCreditHint }}</p>
+      <div v-if="userStore.userId && userStore.userId !== user?.id" class="profile-actions">
         <el-button link @click="showReportDialog = true" class="report-link-btn">举报该用户</el-button>
       </div>
     </div>
@@ -24,7 +26,7 @@
         <el-form-item label="举报原因">
           <el-select v-model="reportForm.reasonType" placeholder="请选择举报原因" style="width: 100%">
             <el-option label="头像或背景图违规" :value="10" />
-            <el-option label="昵称或简介含低俗内容" :value="11" />
+            <el-option label="昵称或简介含不当内容" :value="11" />
             <el-option label="虚假身份或诈骗" :value="12" />
             <el-option label="骚扰或不当言论" :value="13" />
             <el-option label="其他资料违规" :value="14" />
@@ -40,7 +42,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="showReportDialog = false" round>取消</el-button>
+        <el-button round @click="showReportDialog = false">取消</el-button>
         <el-button type="primary" @click="submitReport" :loading="submittingReport" class="report-submit-btn">
           提交举报
         </el-button>
@@ -64,6 +66,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { productApi, reportApi, userApi } from '../api'
 import ProductCard from '../components/ProductCard.vue'
 import { useUserStore } from '../stores/user'
+import { PUBLIC_CREDIT_HINT, resolveUserCreditLevel } from '../utils/creditLevel'
 
 const route = useRoute()
 const router = useRouter()
@@ -73,23 +76,14 @@ const user = ref(null)
 const products = ref([])
 const showReportDialog = ref(false)
 const submittingReport = ref(false)
+const publicCreditHint = PUBLIC_CREDIT_HINT
 const reportForm = reactive({
   reasonType: null,
   reasonDetail: ''
 })
 
-const displayCreditScore = computed(() => user.value?.creditScore ?? 0)
-const creditTone = computed(() => getCreditTone(displayCreditScore.value))
-
-function getCreditTone(score) {
-  if (score >= 100) {
-    return { className: 'credit-badge--safe' }
-  }
-  if (score >= 60) {
-    return { className: 'credit-badge--medium' }
-  }
-  return { className: 'credit-badge--danger' }
-}
+const creditInfo = computed(() => resolveUserCreditLevel(user.value?.creditScore ?? 0))
+const verified = computed(() => !!user.value?.realName && !!user.value?.idCard)
 
 function goChat() {
   if (!userStore.isLoggedIn) {
@@ -172,6 +166,14 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 
+.credit-hint {
+  margin: 10px auto 0;
+  max-width: 520px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 .credit-badge {
   display: inline-flex;
   align-items: center;
@@ -199,6 +201,26 @@ onMounted(async () => {
   color: #c2412d;
   background: #fff0ed;
   border-color: #f2b8ae;
+}
+
+.verify-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.verify-badge--ok {
+  color: #1f7a35;
+  background: #edf9f0;
+}
+
+.verify-badge--pending {
+  color: #9a6700;
+  background: #fff7e6;
 }
 
 .chat-btn {

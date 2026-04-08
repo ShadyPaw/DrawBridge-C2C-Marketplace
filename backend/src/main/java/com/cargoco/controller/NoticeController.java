@@ -29,6 +29,12 @@ public class NoticeController {
         return Result.success(noticeService.getByTargetUserId(userId));
     }
 
+    @GetMapping("/transactions")
+    public Result<List<Notice>> transactionNotices(HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        return Result.success(noticeService.getTransactionNotices(userId));
+    }
+
     @PutMapping("/read/{id}")
     public Result<?> markRead(@PathVariable Long id) {
         noticeService.markRead(id);
@@ -42,11 +48,26 @@ public class NoticeController {
         return Result.success();
     }
 
+    @PutMapping("/transactions/readAll")
+    public Result<?> markAllTransactionRead(HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        noticeService.markAllTransactionRead(userId);
+        return Result.success();
+    }
+
     @GetMapping("/unreadCount")
     public Result<Map<String, Object>> unreadCount(HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
         Map<String, Object> data = new HashMap<>();
         data.put("count", noticeService.countUnread(userId));
+        return Result.success(data);
+    }
+
+    @GetMapping("/transactions/unreadCount")
+    public Result<Map<String, Object>> transactionUnreadCount(HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        Map<String, Object> data = new HashMap<>();
+        data.put("count", noticeService.countUnreadTransaction(userId));
         return Result.success(data);
     }
 }

@@ -28,7 +28,6 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public Review addReview(Review review) {
-        // 检查是否已评价
         Review existing = reviewMapper.findByOrderIdAndFromUserId(review.getOrderId(), review.getFromUserId());
         if (existing != null) {
             throw new RuntimeException("您已对该订单进行过评价");
@@ -36,21 +35,20 @@ public class ReviewServiceImpl implements ReviewService {
 
         reviewMapper.insert(review);
 
-        // 更新被评价人信用积分
         User toUser = userMapper.findById(review.getToUserId());
         if (toUser != null) {
-            int changeValue = 0;
+            int changeValue;
             int changeType;
             String remark;
-            if (review.getRating() == 3) { // 好评
+            if (review.getRating() == 3) {
                 changeValue = 5;
                 changeType = 2;
                 remark = "获得好评 +5";
-            } else if (review.getRating() == 1) { // 差评
+            } else if (review.getRating() == 1) {
                 changeValue = -10;
                 changeType = 3;
                 remark = "获得差评 -10";
-            } else { // 中评
+            } else {
                 changeValue = 0;
                 changeType = 2;
                 remark = "获得中评";
@@ -58,20 +56,23 @@ public class ReviewServiceImpl implements ReviewService {
 
             if (changeValue != 0) {
                 int beforeScore = toUser.getCreditScore();
-                int afterScore = Math.max(0, beforeScore + changeValue);
-                // 计算等级
-                int level = afterScore >= 200 ? 3 : (afterScore >= 100 ? 2 : 1);
+                int afterScore = Math.min(100, Math.max(0, beforeScore + changeValue));
+                int actualChange = afterScore - beforeScore;
+                int level = afterScore > 90 ? 3 : (afterScore >= 60 ? 2 : 1);
                 userMapper.updateCreditScore(toUser.getId(), afterScore, level);
 
-                // 记录信用变动
                 CreditRecord record = new CreditRecord();
                 record.setUserId(toUser.getId());
                 record.setChangeType(changeType);
-                record.setChangeValue(changeValue);
+                record.setChangeValue(actualChange);
                 record.setBeforeScore(beforeScore);
                 record.setAfterScore(afterScore);
                 record.setRelatedId(review.getOrderId());
-                record.setRemark(remark);
+                record.setRecordType(0);
+                record.setRiskLevel(null);
+                record.setRiskFeatures(null);
+                record.setRequestId(null);
+                record.setRemark(remark + " (实际变动: " + (actualChange >= 0 ? "+" : "") + actualChange + ")");
                 creditRecordMapper.insert(record);
             }
         }

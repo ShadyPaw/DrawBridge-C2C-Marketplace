@@ -42,7 +42,7 @@ function goDetail() {
   cursor: pointer;
   overflow: hidden;
   transition: all 0.3s ease;
-  break-inside: avoid; /* 防止卡片在两列之间断开 */
+  break-inside: avoid;
   margin-bottom: 20px;
   display: inline-block;
   width: 100%;

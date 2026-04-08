@@ -12,6 +12,9 @@ public class Notice {
     private String title;
     private String content;
     private Integer type;
+    private String eventCode;
+    private Long bizId;
+    private String extraJson;
     private Long targetUserId;
     private Long senderId;
     private Integer isRead;

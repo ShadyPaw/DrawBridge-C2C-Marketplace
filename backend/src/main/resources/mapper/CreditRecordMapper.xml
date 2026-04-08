@@ -10,16 +10,53 @@
         <result column="before_score" property="beforeScore"/>
         <result column="after_score" property="afterScore"/>
         <result column="related_id" property="relatedId"/>
+        <result column="record_type" property="recordType"/>
+        <result column="risk_level" property="riskLevel"/>
+        <result column="risk_features" property="riskFeatures"/>
+        <result column="request_id" property="requestId"/>
         <result column="remark" property="remark"/>
         <result column="create_time" property="createTime"/>
     </resultMap>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO credit_record (user_id, change_type, change_value, before_score, after_score, related_id, remark)
-        VALUES (#{userId}, #{changeType}, #{changeValue}, #{beforeScore}, #{afterScore}, #{relatedId}, #{remark})
+        INSERT INTO credit_record (
+            user_id,
+            change_type,
+            change_value,
+            before_score,
+            after_score,
+            related_id,
+            record_type,
+            risk_level,
+            risk_features,
+            request_id,
+            remark
+        ) VALUES (
+            #{userId},
+            #{changeType},
+            #{changeValue},
+            #{beforeScore},
+            #{afterScore},
+            #{relatedId},
+            #{recordType},
+            #{riskLevel},
+            #{riskFeatures},
+            #{requestId},
+            #{remark}
+        )
     </insert>
 
     <select id="findByUserId" resultMap="BaseResultMap">
         SELECT * FROM credit_record WHERE user_id = #{userId} ORDER BY create_time DESC
+    </select>
+
+    <select id="findRiskAuditList" resultMap="BaseResultMap">
+        SELECT *
+        FROM credit_record
+        WHERE record_type = 1
+        <if test="requestId != null and requestId != ''">
+            AND request_id LIKE CONCAT('%', #{requestId}, '%')
+        </if>
+        ORDER BY create_time DESC
     </select>
 </mapper>

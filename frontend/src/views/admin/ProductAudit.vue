@@ -22,6 +22,7 @@
             <el-button size="small" type="danger" @click="rejectDialog(row.id)">拒绝</el-button>
           </template>
           <el-button size="small" @click="$router.push(`/product/${row.id}`)">查看</el-button>
+          <el-button size="small" type="danger" link @click="handleDelete(row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -38,6 +39,23 @@ onMounted(loadData)
 async function loadData() { try { const r = await adminApi.productList({ keyword: keyword.value, auditStatus: auditStatus.value, pageNum: pageNum.value, pageSize: pageSize.value }); list.value = r.data.list || []; total.value = r.data.total || 0 } catch(e){} }
 async function audit(id, status) { try { await adminApi.auditProduct(id, { auditStatus: status, auditRemark: '' }); ElMessage.success('审核通过'); loadData() } catch(e){} }
 async function rejectDialog(id) { const { value } = await ElMessageBox.prompt('请输入拒绝原因', '审核拒绝').catch(() => ({ value: null })); if (value === null) return; try { await adminApi.auditProduct(id, { auditStatus: 2, auditRemark: value }); ElMessage.success('已拒绝'); loadData() } catch(e){} }
+
+async function handleDelete(id) {
+  try {
+    await ElMessageBox.confirm('确定要删除该商品吗？删除后将无法恢复（逻辑删除）。', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    await adminApi.deleteProduct(id)
+    ElMessage.success('商品删除成功')
+    loadData()
+  } catch (e) {
+    if (e !== 'cancel') {
+      console.error('删除商品失败:', e)
+    }
+  }
+}
 </script>
 
 <style scoped>.toolbar { display: flex; gap: 12px; }</style>

@@ -29,26 +29,36 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { chatApi } from '../api'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { chatApi, noticeApi } from '../api'
 import { useUserStore } from '../stores/user'
 
 const userStore = useUserStore()
+const route = useRoute()
 const unreadTotal = ref(0)
 
 const showMessageDot = computed(() => userStore.isLoggedIn && unreadTotal.value > 0)
 
 onMounted(() => {
-  if (userStore.isLoggedIn) {
-    fetchUnread()
-    window.addEventListener('chat-read', fetchUnread)
-    window.addEventListener('new-chat-message', fetchUnread)
-  }
+  fetchUnread()
+  window.addEventListener('chat-read', fetchUnread)
+  window.addEventListener('new-chat-message', fetchUnread)
+  window.addEventListener('message-unread-refresh', fetchUnread)
 })
 
 onUnmounted(() => {
   window.removeEventListener('chat-read', fetchUnread)
   window.removeEventListener('new-chat-message', fetchUnread)
+  window.removeEventListener('message-unread-refresh', fetchUnread)
+})
+
+watch(() => userStore.isLoggedIn, () => {
+  fetchUnread()
+}, { immediate: true })
+
+watch(() => route.fullPath, () => {
+  fetchUnread()
 })
 
 async function fetchUnread() {
@@ -57,8 +67,15 @@ async function fetchUnread() {
     return
   }
   try {
-    const res = await chatApi.unreadCount()
-    unreadTotal.value = res.data || 0
+    const [chatRes, transactionRes] = await Promise.allSettled([
+      chatApi.unreadCount(),
+      noticeApi.transactionUnreadCount()
+    ])
+    const chatUnread = chatRes.status === 'fulfilled' ? Number(chatRes.value.data || 0) : 0
+    const transactionUnread = transactionRes.status === 'fulfilled'
+      ? Number(transactionRes.value.data?.count || 0)
+      : 0
+    unreadTotal.value = chatUnread + transactionUnread
   } catch (e) {
     unreadTotal.value = 0
   }

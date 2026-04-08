@@ -23,6 +23,10 @@ public class OrderInfo {
     private Date receiveTime;
     private Date cancelTime;
     private String cancelReason;
+    private String refundReason;
+    private Date refundApplyTime;
+    private Date refundFinishTime;
+    private String refundRejectReason;
     private String remark;
     private Date createTime;
     private Date updateTime;
@@ -38,4 +42,5 @@ public class OrderInfo {
     private String receiverName;
     private String receiverPhone;
     private String fullAddress;
+    private OrderDemoLogistics demoLogistics;
 }

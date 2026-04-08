@@ -45,7 +45,13 @@
           <el-empty description="暂无商品，快去发布第一件闲置吧~" />
         </div>
 
-        <div v-else class="product-list-container">
+        <div
+          v-else
+          :class="[
+            'product-list-container',
+            { 'product-list-container--few': products.length <= 8 }
+          ]"
+        >
           <ProductCard v-for="item in products" :key="item.id" :product="item" />
         </div>
 
@@ -225,16 +231,58 @@ function selectCategory(id) {
   color: #1C1C1E;
 }
 
-/* 1. 彻底抛弃死板的 Grid，使用响应式瀑布流/自适应网格 */
 .product-list-container {
-  column-count: 4; /* 桌面端4列，可视情况调整 */
-  column-gap: 20px; /* 列间距 */
-  padding: 24px;
+  column-count: 4;
+  column-gap: 20px;
+  padding: 24px 0;
   width: 100%;
   box-sizing: border-box;
 }
-@media (max-width: 1200px) { .product-list-container { column-count: 3; } }
-@media (max-width: 768px) { .product-list-container { column-count: 2; } }
+
+@media (max-width: 1200px) {
+  .product-list-container {
+    column-count: 3;
+  }
+}
+
+@media (max-width: 768px) {
+  .product-list-container {
+    column-count: 2;
+  }
+}
+
+/* 少量商品时，不走瀑布流，改成紧凑左对齐 */
+.product-list-container--few {
+  column-count: unset;
+  column-gap: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 24px 0;
+}
+
+/* few 模式下覆盖 ProductCard 的瀑布流样式 */
+.product-list-container--few :deep(.product-card) {
+  display: block !important;
+  break-inside: auto !important;
+  margin-bottom: 0 !important;
+  width: calc((100% - 60px) / 4) !important;
+  max-width: 280px;
+}
+
+@media (max-width: 1200px) {
+  .product-list-container--few :deep(.product-card) {
+    width: calc((100% - 40px) / 3) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .product-list-container--few :deep(.product-card) {
+    width: calc((100% - 20px) / 2) !important;
+  }
+}
 
 
 

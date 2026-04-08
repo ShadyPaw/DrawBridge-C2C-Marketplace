@@ -6,6 +6,7 @@ import java.util.List;
 
 public interface NoticeService {
     List<Notice> getByTargetUserId(Long targetUserId);
+    List<Notice> getTransactionNotices(Long targetUserId);
     List<Notice> getSystemNotices();
     PageResult<Notice> getAll(Integer type, Integer pageNum, Integer pageSize);
     Notice add(Notice notice);
@@ -13,5 +14,7 @@ public interface NoticeService {
     void delete(Long id);
     void markRead(Long id);
     void markAllRead(Long targetUserId);
+    void markAllTransactionRead(Long targetUserId);
     Long countUnread(Long targetUserId);
+    Long countUnreadTransaction(Long targetUserId);
 }

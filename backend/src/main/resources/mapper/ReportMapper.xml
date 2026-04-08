@@ -5,7 +5,6 @@
     <resultMap id="BaseResultMap" type="com.cargoco.entity.Report">
         <id column="id" property="id"/>
         <result column="reporter_id" property="reporterId"/>
-        <result column="report_type" property="reportType"/>
         <result column="target_type" property="targetType"/>
         <result column="target_id" property="targetId"/>
         <result column="reason_type" property="reasonType"/>
@@ -30,8 +29,8 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO report (reporter_id, report_type, target_type, target_id, reason_type, reason_detail, evidence_urls)
-        VALUES (#{reporterId}, #{reportType}, #{targetType}, #{targetId}, #{reasonType}, #{reasonDetail}, #{evidenceUrls})
+        INSERT INTO report (reporter_id, target_type, target_id, reason_type, reason_detail, evidence_urls)
+        VALUES (#{reporterId}, #{targetType}, #{targetId}, #{reasonType}, #{reasonDetail}, #{evidenceUrls})
     </insert>
 
     <update id="update">

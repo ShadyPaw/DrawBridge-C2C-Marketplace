@@ -7,9 +7,11 @@ import java.util.List;
 
 public interface ProductService {
     Product publish(Product product, List<String> imageUrls);
+    Product getById(Long id);
     Product getDetail(Long id);
     Product update(Product product, List<String> imageUrls);
     void delete(Long id, Long userId);
+    void delete(Long id);
     void updateStatus(Long id, Integer status);
     void audit(Long id, Integer auditStatus, String auditRemark, Long auditUserId);
     PageResult<Product> getList(String keyword, Long categoryId, Integer productStatus, Integer auditStatus,

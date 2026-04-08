@@ -3,8 +3,10 @@ package com.cargoco.controller;
 import com.cargoco.common.PageResult;
 import com.cargoco.common.Result;
 import com.cargoco.entity.Product;
+import com.cargoco.entity.User;
 import com.cargoco.service.FavoriteService;
 import com.cargoco.service.ProductService;
+import com.cargoco.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,10 +25,18 @@ public class ProductController {
     @Autowired
     private FavoriteService favoriteService;
 
+    @Autowired
+    private UserService userService;
+
     @PostMapping("/publish")
     public Result<Product> publish(@RequestBody Map<String, Object> params, HttpServletRequest request) {
         try {
             Long userId = (Long) request.getAttribute("userId");
+            User currentUser = userService.getUserById(userId);
+            if (!isRealNameVerified(currentUser)) {
+                return Result.error(403, "请先完成实名认证后再发布商品");
+            }
+
             Product product = new Product();
             product.setUserId(userId);
             product.setTitle((String) params.get("title"));
@@ -46,7 +56,7 @@ public class ProductController {
             Product published = productService.publish(product, imageUrls);
             return Result.success("发布成功，等待审核", published);
         } catch (Exception e) {
-            return Result.error("发布失败：" + e.getMessage());
+            return Result.error("发布失败: " + e.getMessage());
         }
     }
 
@@ -109,7 +119,7 @@ public class ProductController {
             Product updated = productService.update(product, imageUrls);
             return Result.success("更新成功", updated);
         } catch (Exception e) {
-            return Result.error("更新失败：" + e.getMessage());
+            return Result.error("更新失败: " + e.getMessage());
         }
     }
 
@@ -125,7 +135,14 @@ public class ProductController {
     }
 
     @PutMapping("/status/{id}")
-    public Result<?> updateStatus(@PathVariable Long id, @RequestParam Integer status) {
+    public Result<?> updateStatus(@PathVariable Long id, @RequestParam Integer status, HttpServletRequest request) {
+        if (status != null && status == 1) {
+            Long userId = (Long) request.getAttribute("userId");
+            User currentUser = userService.getUserById(userId);
+            if (!isRealNameVerified(currentUser)) {
+                return Result.error(403, "请先完成实名认证后再发布商品");
+            }
+        }
         productService.updateStatus(id, status);
         return Result.success();
     }
@@ -135,5 +152,11 @@ public class ProductController {
         Long userId = (Long) request.getAttribute("userId");
         List<Product> list = productService.getByUserId(userId);
         return Result.success(list);
+    }
+
+    private boolean isRealNameVerified(User user) {
+        return user != null
+                && user.getRealName() != null && !user.getRealName().trim().isEmpty()
+                && user.getIdCard() != null && !user.getIdCard().trim().isEmpty();
     }
 }

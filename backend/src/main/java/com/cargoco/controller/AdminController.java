@@ -4,9 +4,9 @@ import com.cargoco.common.PageResult;
 import com.cargoco.common.Result;
 import com.cargoco.entity.*;
 import com.cargoco.service.*;
+import com.cargoco.vo.AdminOrderDetailVO;
 import com.cargoco.vo.UserVO;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
@@ -15,38 +15,52 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 后台管理接口
- */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
 
-    @Autowired
-    private UserService userService;
-    @Autowired
-    private ProductService productService;
-    @Autowired
-    private OrderService orderService;
-    @Autowired
-    private ReportService reportService;
-    @Autowired
-    private NoticeService noticeService;
-    @Autowired
-    private CategoryService categoryService;
-    @Autowired
-    private RiskInferenceService riskInferenceService;
-    @Autowired
-    private DataInitService dataInitService;
+    private final UserService userService;
+    private final ProductService productService;
+    private final OrderService orderService;
+    private final ReportService reportService;
+    private final NoticeService noticeService;
+    private final CategoryService categoryService;
+    private final RiskInferenceService riskInferenceService;
+    private final DataInitService dataInitService;
+    private final CreditRecordService creditRecordService;
+    private final OrderDemoLogisticsService orderDemoLogisticsService;
+    private final CreditTransactionRiskEventService creditTransactionRiskEventService;
 
-    // ==================== 数据初始化 ====================
+    public AdminController(UserService userService,
+                           ProductService productService,
+                           OrderService orderService,
+                           ReportService reportService,
+                           NoticeService noticeService,
+                           CategoryService categoryService,
+                           RiskInferenceService riskInferenceService,
+                           DataInitService dataInitService,
+                           CreditRecordService creditRecordService,
+                           OrderDemoLogisticsService orderDemoLogisticsService,
+                           CreditTransactionRiskEventService creditTransactionRiskEventService) {
+        this.userService = userService;
+        this.productService = productService;
+        this.orderService = orderService;
+        this.reportService = reportService;
+        this.noticeService = noticeService;
+        this.categoryService = categoryService;
+        this.riskInferenceService = riskInferenceService;
+        this.dataInitService = dataInitService;
+        this.creditRecordService = creditRecordService;
+        this.orderDemoLogisticsService = orderDemoLogisticsService;
+        this.creditTransactionRiskEventService = creditTransactionRiskEventService;
+    }
+
     @PostMapping("/init-data")
     public Result<?> initData() {
         dataInitService.initCommunityData();
         return Result.success("社区生态数据初始化成功", null);
     }
 
-    // ==================== 统计概览 ====================
     @GetMapping("/dashboard")
     public Result<Map<String, Object>> dashboard() {
         Map<String, Object> data = new HashMap<>();
@@ -59,35 +73,24 @@ public class AdminController {
         return Result.success(data);
     }
 
-    // ==================== 用户管理 ====================
     @GetMapping("/user/list")
-    public Result<PageResult<UserVO>> userList(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
+    public Result<PageResult<UserVO>> userList(@RequestParam(required = false) String keyword,
+                                               @RequestParam(required = false) Integer status,
+                                               @RequestParam(defaultValue = "1") Integer pageNum,
+                                               @RequestParam(defaultValue = "10") Integer pageSize) {
         PageResult<User> pageResult = userService.getUserList(keyword, status, null, pageNum, pageSize);
-        
         List<UserVO> voList = new ArrayList<>();
         long now = System.currentTimeMillis();
-        
         for (User user : pageResult.getList()) {
             UserVO vo = new UserVO();
             BeanUtils.copyProperties(user, vo);
-            
-            // 聚合特征：注册天数
             float registerDays = (float) ((now - user.getCreateTime().getTime()) / (1000 * 60 * 60 * 24));
-            // 聚合特征：发布商品数
             float productCount = (float) productService.getByUserId(user.getId()).size();
-            // 聚合特征：被举报次数 (暂 Mock 处理。如有数据库映射可完善此处映射)
-            float reportCount = 0.0f; 
-            // 调用 AI 推理服务 (新版模型要求 4 维特征：[注册天数, 商品数, 举报数, 交易金额])
+            float reportCount = 0.0f;
             float score = riskInferenceService.predictRiskScore(registerDays, productCount, reportCount, 300.0f);
             vo.setRiskScore(score);
-            
             voList.add(vo);
         }
-        
         return Result.success(new PageResult<>(pageResult.getTotal(), voList, pageResult.getPageNum(), pageResult.getPageSize()));
     }
 
@@ -97,13 +100,11 @@ public class AdminController {
         return Result.success(status == 0 ? "已禁用" : "已启用", null);
     }
 
-    // ==================== 商品审核 ====================
     @GetMapping("/product/list")
-    public Result<PageResult<Product>> productList(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Integer auditStatus,
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
+    public Result<PageResult<Product>> productList(@RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) Integer auditStatus,
+                                                   @RequestParam(defaultValue = "1") Integer pageNum,
+                                                   @RequestParam(defaultValue = "10") Integer pageSize) {
         return Result.success(productService.getList(keyword, null, null, auditStatus, null, null, null, null, null, pageNum, pageSize));
     }
 
@@ -118,27 +119,46 @@ public class AdminController {
 
     @DeleteMapping("/product/delete/{id}")
     public Result<?> deleteProduct(@PathVariable Long id) {
-        productService.updateStatus(id, 2); // 下架
-        return Result.success("已下架", null);
+        productService.delete(id);
+        return Result.success("商品删除成功", null);
     }
 
-    // ==================== 订单管理 ====================
     @GetMapping("/order/list")
-    public Result<PageResult<OrderInfo>> orderList(
-            @RequestParam(required = false) Integer orderStatus,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
+    public Result<PageResult<OrderInfo>> orderList(@RequestParam(required = false) Integer orderStatus,
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(defaultValue = "1") Integer pageNum,
+                                                   @RequestParam(defaultValue = "10") Integer pageSize) {
         return Result.success(orderService.getAllOrders(orderStatus, keyword, pageNum, pageSize));
     }
 
-    // ==================== 举报管理 ====================
+    @DeleteMapping("/order/delete/{id}")
+    public Result<?> deleteOrder(@PathVariable Long id) {
+        orderService.deleteOrder(id);
+        return Result.success("订单删除成功", null);
+    }
+
+    @GetMapping("/order/detail/{id}")
+    public Result<AdminOrderDetailVO> orderDetail(@PathVariable Long id) {
+        OrderInfo order = orderService.getAdminDetail(id);
+        if (order == null) {
+            return Result.error(404, "Order not found");
+        }
+
+        AdminOrderDetailVO detail = new AdminOrderDetailVO();
+        BeanUtils.copyProperties(order, detail);
+
+        Product product = order.getProductId() == null ? null : productService.getById(order.getProductId());
+        detail.setProductStatus(product == null ? null : product.getProductStatus());
+        detail.setLogisticsSummary(buildLogisticsSummary(order));
+        detail.setRiskSummary(buildRiskSummary(order.getId()));
+        return Result.success(detail);
+    }
+
     @GetMapping("/report/list")
-    public Result<PageResult<Report>> reportList(
-            @RequestParam(required = false) Integer handleStatus,
-            @RequestParam(required = false) Integer targetType,
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
+    public Result<PageResult<Report>> reportList(@RequestParam(required = false) Integer handleStatus,
+                                                 @RequestParam(required = false) Integer targetType,
+                                                 @RequestParam(defaultValue = "1") Integer pageNum,
+                                                 @RequestParam(defaultValue = "10") Integer pageSize) {
         return Result.success(reportService.getList(handleStatus, targetType, pageNum, pageSize));
     }
 
@@ -151,12 +171,17 @@ public class AdminController {
         return Result.success("处理成功", handled);
     }
 
-    // ==================== 通知管理 ====================
+    @GetMapping("/risk-audit/list")
+    public Result<PageResult<CreditRecord>> riskAuditList(@RequestParam(required = false) String requestId,
+                                                          @RequestParam(defaultValue = "1") Integer pageNum,
+                                                          @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.success(creditRecordService.getRiskAuditList(requestId, pageNum, pageSize));
+    }
+
     @GetMapping("/notice/list")
-    public Result<PageResult<Notice>> noticeList(
-            @RequestParam(required = false) Integer type,
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
+    public Result<PageResult<Notice>> noticeList(@RequestParam(required = false) Integer type,
+                                                 @RequestParam(defaultValue = "1") Integer pageNum,
+                                                 @RequestParam(defaultValue = "10") Integer pageSize) {
         return Result.success(noticeService.getAll(type, pageNum, pageSize));
     }
 
@@ -178,7 +203,6 @@ public class AdminController {
         return Result.success("删除成功", null);
     }
 
-    // ==================== 分类管理 ====================
     @PostMapping("/category/add")
     public Result<Category> addCategory(@RequestBody Category category) {
         return Result.success("添加成功", categoryService.add(category));
@@ -193,5 +217,71 @@ public class AdminController {
     public Result<?> deleteCategory(@PathVariable Long id) {
         categoryService.delete(id);
         return Result.success("删除成功", null);
+    }
+    private AdminOrderDetailVO.LogisticsSummary buildLogisticsSummary(OrderInfo order) {
+        AdminOrderDetailVO.LogisticsSummary summary = new AdminOrderDetailVO.LogisticsSummary();
+        if (order == null || order.getId() == null) {
+            return summary;
+        }
+
+        OrderDemoLogistics logistics = orderDemoLogisticsService.getByOrderId(order.getId());
+        if (logistics == null) {
+            return summary;
+        }
+
+        summary.setExists(true);
+        summary.setLogisticsStage(logistics.getLogisticsStage());
+        summary.setLogisticsStatusText(resolveLogisticsStatusText(logistics.getLogisticsStage()));
+        summary.setOriginCity(logistics.getOriginCity());
+        summary.setDestinationCity(logistics.getDestinationCity());
+        summary.setLastAdvancedAt(logistics.getLastAdvancedAt());
+        summary.setCreateTime(logistics.getCreateTime());
+        if (order.getShipTime() != null) {
+            summary.setCarrierName(logistics.getCarrierName());
+            summary.setTrackingNo(logistics.getTrackingNo());
+        }
+        return summary;
+    }
+
+    private AdminOrderDetailVO.RiskSummary buildRiskSummary(Long orderId) {
+        AdminOrderDetailVO.RiskSummary summary = new AdminOrderDetailVO.RiskSummary();
+        CreditTransactionRiskEvent event = creditTransactionRiskEventService.findLatestByOrderId(orderId);
+        if (event == null) {
+            return summary;
+        }
+
+        summary.setHasFinalRiskEvent(true);
+        summary.setRequestId(event.getRequestId());
+        summary.setRiskAction(event.getRiskAction());
+        summary.setRiskReasonCode(event.getRiskReasonCode());
+        summary.setRiskReasonText(event.getRiskReasonText());
+        summary.setFinalComplianceScore(event.getFinalComplianceScore());
+        summary.setRiskLevel(event.getRiskLevel());
+        summary.setCreateTime(event.getCreateTime());
+        return summary;
+    }
+
+    private String resolveLogisticsStatusText(Integer stage) {
+        if (stage == null) {
+            return "No logistics yet";
+        }
+        switch (stage) {
+            case 0:
+                return "Waybill created";
+            case 1:
+                return "Waiting for pickup";
+            case 2:
+                return "Picked up";
+            case 3:
+                return "In transit";
+            case 4:
+                return "Reached destination city";
+            case 5:
+                return "Out for delivery";
+            case 6:
+                return "Delivered, awaiting receipt";
+            default:
+                return "No logistics yet";
+        }
     }
 }
