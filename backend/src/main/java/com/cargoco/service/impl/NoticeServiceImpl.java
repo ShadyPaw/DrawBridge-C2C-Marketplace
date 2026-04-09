@@ -18,6 +18,11 @@ public class NoticeServiceImpl implements NoticeService {
     private NoticeMapper noticeMapper;
 
     @Override
+    public Notice getById(Long id) {
+        return noticeMapper.findById(id);
+    }
+
+    @Override
     public List<Notice> getByTargetUserId(Long targetUserId) {
         return noticeMapper.findByTargetUserId(targetUserId);
     }

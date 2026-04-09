@@ -61,6 +61,14 @@ export const reportApi = {
   submit: (data) => request.post('/api/report/submit', data),
 }
 
+export const feedbackApi = {
+  create: (data) => request.post('/api/feedback/create', data),
+}
+
+export const aiCustomerServiceApi = {
+  chat: (data) => request.post('/api/ai/customer-service/chat', data),
+}
+
 export const noticeApi = {
   list: () => request.get('/api/notice/list'),
   myNotices: () => request.get('/api/notice/my'),
@@ -96,6 +104,9 @@ export const adminApi = {
   orderList: (params) => request.get('/api/admin/order/list', { params }),
   orderDetail: (id) => request.get(`/api/admin/order/detail/${id}`),
   orderDelete: (id) => request.delete(`/api/admin/order/delete/${id}`),
+  feedbackList: (params) => request.get('/api/admin/feedback/list', { params }),
+  feedbackDetail: (id) => request.get(`/api/admin/feedback/${id}`),
+  handleFeedback: (data) => request.post('/api/admin/feedback/handle', data),
   reportList: (params) => request.get('/api/admin/report/list', { params }),
   handleReport: (id, data) => request.put(`/api/admin/report/handle/${id}`, data),
   riskAuditList: (params) => request.get('/api/admin/risk-audit/list', { params }),

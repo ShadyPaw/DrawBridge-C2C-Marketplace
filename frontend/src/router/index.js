@@ -41,6 +41,7 @@ const routes = [
       { path: 'products', name: 'AdminProducts', component: () => import('../views/admin/AdminProductAudit.vue'), meta: { title: '商品审核' } },
       { path: 'orders', name: 'AdminOrders', component: () => import('../views/admin/AdminOrderManage.vue'), meta: { title: '订单管理' } },
       { path: 'orders/:id', name: 'AdminOrderDetail', component: () => import('../views/admin/AdminOrderDetail.vue'), meta: { title: '订单详情' } },
+      { path: 'feedback', name: 'AdminFeedback', component: () => import('../views/admin/FeedbackManage.vue'), meta: { title: '反馈管理' } },
       { path: 'reports', name: 'AdminReports', component: () => import('../views/admin/ReportManage.vue'), meta: { title: '举报管理' } },
       { path: 'risk-audits', name: 'AdminRiskAudits', component: () => import('../views/admin/AdminRiskAudit.vue'), meta: { title: '风险审计' } },
       { path: 'notices', name: 'AdminNotices', component: () => import('../views/admin/NoticeManage.vue'), meta: { title: '公告管理' } },

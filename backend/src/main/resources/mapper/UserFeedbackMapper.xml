@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cargoco.mapper.UserFeedbackMapper">
+
+    <resultMap id="BaseResultMap" type="com.cargoco.entity.UserFeedback">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="username" property="username"/>
+        <result column="feedback_type" property="feedbackType"/>
+        <result column="content" property="content"/>
+        <result column="contact" property="contact"/>
+        <result column="page_path" property="pagePath"/>
+        <result column="image_urls" property="imageUrls"/>
+        <result column="status" property="status"/>
+        <result column="admin_reply" property="adminReply"/>
+        <result column="handler_id" property="handlerId"/>
+        <result column="handle_time" property="handleTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+        <result column="handler_username" property="handlerUsername"/>
+    </resultMap>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT f.*,
+               hu.nickname AS handler_username
+        FROM user_feedback f
+        LEFT JOIN `user` hu ON f.handler_id = hu.id
+        WHERE f.id = #{id} AND f.deleted = 0
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_feedback (
+            user_id, username, feedback_type, content, contact, page_path, image_urls,
+            status, admin_reply, handler_id, handle_time, create_time, update_time, deleted
+        )
+        VALUES (
+            #{userId}, #{username}, #{feedbackType}, #{content}, #{contact}, #{pagePath}, #{imageUrls},
+            #{status}, #{adminReply}, #{handlerId}, #{handleTime}, #{createTime}, #{updateTime}, 0
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE user_feedback
+        <set>
+            <if test="status != null">status = #{status},</if>
+            <if test="adminReply != null">admin_reply = #{adminReply},</if>
+            <if test="handlerId != null">handler_id = #{handlerId},</if>
+            <if test="handleTime != null">handle_time = #{handleTime},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="findList" resultMap="BaseResultMap">
+        SELECT f.*,
+               hu.nickname AS handler_username
+        FROM user_feedback f
+        LEFT JOIN `user` hu ON f.handler_id = hu.id
+        WHERE f.deleted = 0
+        <if test="status != null">AND f.status = #{status}</if>
+        <if test="feedbackType != null">AND f.feedback_type = #{feedbackType}</if>
+        <if test="usernameKeyword != null and usernameKeyword != ''">
+            AND f.username LIKE CONCAT('%', #{usernameKeyword}, '%')
+        </if>
+        ORDER BY f.create_time DESC, f.id DESC
+    </select>
+</mapper>

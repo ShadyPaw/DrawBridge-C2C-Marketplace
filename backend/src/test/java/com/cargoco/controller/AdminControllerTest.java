@@ -2,6 +2,7 @@ package com.cargoco.controller;
 
 import com.cargoco.common.PageResult;
 import com.cargoco.entity.CreditTransactionRiskEvent;
+import com.cargoco.entity.Notice;
 import com.cargoco.entity.OrderDemoLogistics;
 import com.cargoco.entity.OrderInfo;
 import com.cargoco.entity.Product;
@@ -27,6 +28,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
@@ -38,8 +40,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.argThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -221,5 +227,78 @@ public class AdminControllerTest {
         assertEquals(Boolean.TRUE, logisticsSummary.get("exists"));
         assertNull(logisticsSummary.get("carrierName"));
         assertNull(logisticsSummary.get("trackingNo"));
+    }
+
+    @Test
+    @DisplayName("admin notice list should always load system notices only")
+    public void noticeListShouldForceSystemType() {
+        PageResult<Notice> pageResult = new PageResult<>(0L, Collections.emptyList(), 1, 10);
+        when(noticeService.getAll(eq(1), eq(1), eq(10))).thenReturn(pageResult);
+
+        HttpEntity<Void> entity = new HttpEntity<>(createHeaders());
+        ResponseEntity<Map> response = restTemplate.exchange("/api/admin/notice/list?type=2&pageNum=1&pageSize=10", HttpMethod.GET, entity, Map.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(noticeService).getAll(1, 1, 10);
+        verify(noticeService, never()).getAll(2, 1, 10);
+    }
+
+    @Test
+    @DisplayName("admin notice add should always persist system notice type")
+    public void noticeAddShouldForceSystemType() {
+        Notice saved = new Notice();
+        saved.setId(1L);
+        saved.setType(1);
+        saved.setTitle("公告");
+        saved.setContent("内容");
+        saved.setStatus(1);
+        when(noticeService.add(any(Notice.class))).thenReturn(saved);
+
+        HttpHeaders headers = createHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<String> entity = new HttpEntity<>("{\"title\":\"公告\",\"content\":\"内容\",\"type\":2,\"status\":1}", headers);
+        ResponseEntity<Map> response = restTemplate.exchange("/api/admin/notice/add", HttpMethod.POST, entity, Map.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(noticeService).add(argThat(notice ->
+                Integer.valueOf(1).equals(notice.getType())
+                        && Long.valueOf(1L).equals(notice.getSenderId())
+                        && "公告".equals(notice.getTitle())));
+    }
+
+    @Test
+    @DisplayName("admin notice update should reject transaction notices")
+    public void noticeUpdateShouldRejectTransactionNotice() {
+        Notice existing = new Notice();
+        existing.setId(8L);
+        existing.setType(2);
+        when(noticeService.getById(8L)).thenReturn(existing);
+
+        HttpHeaders headers = createHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<String> entity = new HttpEntity<>("{\"id\":8,\"title\":\"更新\",\"content\":\"内容\",\"status\":1}", headers);
+        ResponseEntity<Map> response = restTemplate.exchange("/api/admin/notice/update", HttpMethod.PUT, entity, Map.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(500, response.getBody().get("code"));
+        assertEquals("交易通知不允许在公告管理中编辑", response.getBody().get("message"));
+        verify(noticeService, never()).update(any(Notice.class));
+    }
+
+    @Test
+    @DisplayName("admin notice delete should reject transaction notices")
+    public void noticeDeleteShouldRejectTransactionNotice() {
+        Notice existing = new Notice();
+        existing.setId(9L);
+        existing.setType(2);
+        when(noticeService.getById(9L)).thenReturn(existing);
+
+        HttpEntity<Void> entity = new HttpEntity<>(createHeaders());
+        ResponseEntity<Map> response = restTemplate.exchange("/api/admin/notice/delete/9", HttpMethod.DELETE, entity, Map.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(500, response.getBody().get("code"));
+        assertEquals("交易通知不允许在公告管理中删除", response.getBody().get("message"));
+        verify(noticeService, never()).delete(9L);
     }
 }

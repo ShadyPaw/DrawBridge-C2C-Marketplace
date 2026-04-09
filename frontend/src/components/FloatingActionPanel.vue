@@ -11,12 +11,12 @@
       <span>消息</span>
     </router-link>
 
-    <button class="panel-item" type="button">
+    <button class="panel-item" type="button" @click="openFeedbackDialog">
       <el-icon :size="20"><EditPen /></el-icon>
       <span>反馈</span>
     </button>
 
-    <button class="panel-item" type="button">
+    <button class="panel-item" type="button" @click="openAiCustomerService">
       <el-icon :size="20"><Service /></el-icon>
       <span>客服</span>
     </button>
@@ -26,19 +26,40 @@
       <span>顶部</span>
     </button>
   </aside>
+
+  <FeedbackDialog v-model="showFeedbackDialog" />
+  <CustomerSupportDrawer
+    v-model="showCustomerServiceDrawer"
+    :order-id="currentOrderId"
+    :scene="currentAiScene"
+  />
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
 import { chatApi, noticeApi } from '../api'
 import { useUserStore } from '../stores/user'
+import CustomerSupportDrawer from './CustomerSupportDrawer.vue'
+import FeedbackDialog from './FeedbackDialog.vue'
 
 const userStore = useUserStore()
 const route = useRoute()
+const router = useRouter()
 const unreadTotal = ref(0)
+const showFeedbackDialog = ref(false)
+const showCustomerServiceDrawer = ref(false)
 
 const showMessageDot = computed(() => userStore.isLoggedIn && unreadTotal.value > 0)
+const currentOrderId = computed(() => route.name === 'OrderDetail' ? Number(route.params.id) : null)
+const currentAiScene = computed(() => {
+  if (route.name === 'OrderDetail') return 'order_detail'
+  if (route.name === 'MyOrders') return 'buyer_orders'
+  if (route.name === 'MySold') return 'seller_orders'
+  if (route.name === 'ChatRoom') return 'message_center'
+  return 'general'
+})
 
 onMounted(() => {
   fetchUnread()
@@ -86,6 +107,24 @@ function scrollToTop() {
     top: 0,
     behavior: 'smooth'
   })
+}
+
+function openFeedbackDialog() {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('登录后可提交反馈')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  showFeedbackDialog.value = true
+}
+
+function openAiCustomerService() {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('登录后可使用客服')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  showCustomerServiceDrawer.value = true
 }
 </script>
 

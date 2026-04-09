@@ -11,6 +11,7 @@
           <el-menu-item index="/admin/users"><el-icon><User /></el-icon>用户管理</el-menu-item>
           <el-menu-item index="/admin/products"><el-icon><Goods /></el-icon>商品审核</el-menu-item>
           <el-menu-item index="/admin/orders"><el-icon><ShoppingCart /></el-icon>订单管理</el-menu-item>
+          <el-menu-item index="/admin/feedback"><el-icon><ChatLineSquare /></el-icon>反馈管理</el-menu-item>
           <el-menu-item index="/admin/reports"><el-icon><Warning /></el-icon>举报管理</el-menu-item>
           <el-menu-item index="/admin/risk-audits"><el-icon><WarnTriangleFilled /></el-icon>风险审计</el-menu-item>
           <el-menu-item index="/admin/notices"><el-icon><Bell /></el-icon>公告管理</el-menu-item>
@@ -29,7 +30,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Back, Bell, DataAnalysis, Goods, Menu, Setting, ShoppingCart, User, WarnTriangleFilled, Warning } from '@element-plus/icons-vue'
+import { Back, Bell, ChatLineSquare, DataAnalysis, Goods, Menu, Setting, ShoppingCart, User, WarnTriangleFilled, Warning } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const activeMenu = computed(() => {

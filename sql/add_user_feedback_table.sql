@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS `user_feedback` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT NOT NULL,
+  `username` VARCHAR(64) NOT NULL,
+  `feedback_type` INT NOT NULL COMMENT '1=功能异常 2=交易问题 3=页面建议 4=其他',
+  `content` VARCHAR(1000) NOT NULL,
+  `contact` VARCHAR(100) DEFAULT NULL,
+  `page_path` VARCHAR(255) DEFAULT NULL,
+  `image_urls` TEXT DEFAULT NULL,
+  `status` INT NOT NULL DEFAULT 0 COMMENT '0=待处理 1=处理中 2=已处理 3=已关闭',
+  `admin_reply` VARCHAR(1000) DEFAULT NULL,
+  `handler_id` BIGINT DEFAULT NULL,
+  `handle_time` DATETIME DEFAULT NULL,
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted` TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_feedback_user_id` (`user_id`),
+  KEY `idx_feedback_status` (`status`),
+  KEY `idx_feedback_type` (`feedback_type`),
+  KEY `idx_feedback_create_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户反馈表';

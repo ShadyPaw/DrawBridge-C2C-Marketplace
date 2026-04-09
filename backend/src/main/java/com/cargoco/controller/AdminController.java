@@ -24,6 +24,7 @@ public class AdminController {
     private final OrderService orderService;
     private final ReportService reportService;
     private final NoticeService noticeService;
+    private final UserFeedbackService userFeedbackService;
     private final CategoryService categoryService;
     private final RiskInferenceService riskInferenceService;
     private final DataInitService dataInitService;
@@ -36,6 +37,7 @@ public class AdminController {
                            OrderService orderService,
                            ReportService reportService,
                            NoticeService noticeService,
+                           UserFeedbackService userFeedbackService,
                            CategoryService categoryService,
                            RiskInferenceService riskInferenceService,
                            DataInitService dataInitService,
@@ -47,6 +49,7 @@ public class AdminController {
         this.orderService = orderService;
         this.reportService = reportService;
         this.noticeService = noticeService;
+        this.userFeedbackService = userFeedbackService;
         this.categoryService = categoryService;
         this.riskInferenceService = riskInferenceService;
         this.dataInitService = dataInitService;
@@ -182,23 +185,70 @@ public class AdminController {
     public Result<PageResult<Notice>> noticeList(@RequestParam(required = false) Integer type,
                                                  @RequestParam(defaultValue = "1") Integer pageNum,
                                                  @RequestParam(defaultValue = "10") Integer pageSize) {
-        return Result.success(noticeService.getAll(type, pageNum, pageSize));
+        return Result.success(noticeService.getAll(1, pageNum, pageSize));
+    }
+
+    @GetMapping("/feedback/list")
+    public Result<PageResult<UserFeedback>> feedbackList(@RequestParam(required = false) Integer status,
+                                                         @RequestParam(required = false) Integer feedbackType,
+                                                         @RequestParam(required = false) String usernameKeyword,
+                                                         @RequestParam(defaultValue = "1") Integer pageNum,
+                                                         @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.success(userFeedbackService.getList(status, feedbackType, usernameKeyword, pageNum, pageSize));
+    }
+
+    @GetMapping("/feedback/{id}")
+    public Result<UserFeedback> feedbackDetail(@PathVariable Long id) {
+        UserFeedback feedback = userFeedbackService.getById(id);
+        if (feedback == null) {
+            return Result.error(404, "反馈不存在");
+        }
+        return Result.success(feedback);
+    }
+
+    @PostMapping("/feedback/handle")
+    public Result<UserFeedback> handleFeedback(@RequestBody Map<String, Object> params, HttpServletRequest request) {
+        try {
+            Long handlerId = (Long) request.getAttribute("userId");
+            Long id = params.get("id") == null ? null : Long.valueOf(params.get("id").toString());
+            Integer status = params.get("status") == null ? null : Integer.valueOf(params.get("status").toString());
+            String adminReply = params.get("adminReply") == null ? null : params.get("adminReply").toString();
+            return Result.success("处理成功", userFeedbackService.handle(id, status, adminReply, handlerId));
+        } catch (RuntimeException e) {
+            return Result.error(e.getMessage());
+        }
     }
 
     @PostMapping("/notice/add")
     public Result<Notice> addNotice(@RequestBody Notice notice, HttpServletRequest request) {
         Long adminId = (Long) request.getAttribute("userId");
+        notice.setType(1);
         notice.setSenderId(adminId);
         return Result.success("发布成功", noticeService.add(notice));
     }
 
     @PutMapping("/notice/update")
     public Result<Notice> updateNotice(@RequestBody Notice notice) {
+        Notice existing = notice.getId() == null ? null : noticeService.getById(notice.getId());
+        if (existing == null) {
+            return Result.error(404, "公告不存在");
+        }
+        if (!Integer.valueOf(1).equals(existing.getType())) {
+            return Result.error("交易通知不允许在公告管理中编辑");
+        }
+        notice.setType(1);
         return Result.success("更新成功", noticeService.update(notice));
     }
 
     @DeleteMapping("/notice/delete/{id}")
     public Result<?> deleteNotice(@PathVariable Long id) {
+        Notice existing = noticeService.getById(id);
+        if (existing == null) {
+            return Result.error(404, "公告不存在");
+        }
+        if (!Integer.valueOf(1).equals(existing.getType())) {
+            return Result.error("交易通知不允许在公告管理中删除");
+        }
         noticeService.delete(id);
         return Result.success("删除成功", null);
     }

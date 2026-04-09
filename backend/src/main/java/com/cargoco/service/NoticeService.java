@@ -5,6 +5,7 @@ import com.cargoco.common.PageResult;
 import java.util.List;
 
 public interface NoticeService {
+    Notice getById(Long id);
     List<Notice> getByTargetUserId(Long targetUserId);
     List<Notice> getTransactionNotices(Long targetUserId);
     List<Notice> getSystemNotices();

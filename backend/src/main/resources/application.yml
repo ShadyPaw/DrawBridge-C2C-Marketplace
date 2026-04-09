@@ -50,4 +50,11 @@ ai:
     amount-scaler:
       mean: 226.6760755357186
       scale: 269.87439335002
+  customer-service:
+    provider: bailian
+    base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    model: qwen-plus
+    temperature: 0.2
+    connect-timeout-ms: 5000
+    read-timeout-ms: 15000
 
