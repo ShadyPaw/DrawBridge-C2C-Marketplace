@@ -221,6 +221,42 @@ public class TransactionVerificationServiceTest {
     }
 
     @Test
+    @DisplayName("createOrderWithRisk defaults to CONFIRM when Python model inference is unavailable")
+    public void shouldDefaultToConfirmWhenModelServiceIsDegraded() {
+        User buyer = buyer();
+        Product product = product(120.0f);
+        RiskFeatureSnapshot snapshot = snapshot(20.0f, 3.0f, 0.0f, 2.0f, 88, 120.0f, true, 92, 1.0f);
+
+        when(userMapper.findById(1L)).thenReturn(buyer);
+        when(productMapper.findById(100L)).thenReturn(product);
+        when(riskFeatureSnapshotService.capture(buyer, product, 120.0f)).thenReturn(snapshot);
+        when(creditScoreAiService.assessRisk(any(), any(RiskFeatureSnapshot.class)))
+                .thenReturn(new CreditScoreAiService.RiskAssessment(
+                        85,
+                        85,
+                        0.15f,
+                        0.85f,
+                        0.88f,
+                        0.40f,
+                        0.0f,
+                        false,
+                        0,
+                        "[]",
+                        "none(model-unavailable)",
+                        "registerDays,tradeCount,reportCount(ruleFallback),avgReplyHours(replySignals),publicCreditScore(staticConfidenceBlend),transactionAmount(amountPressureRule)"
+                ));
+
+        TransactionVerificationService.CreateOrderResult result =
+                transactionVerificationService.createOrderWithRisk(1L, 100L, 200L, "service degraded", false);
+
+        assertFalse(result.isCreated());
+        assertTrue(result.isConfirmationRequired());
+        assertEquals("CONFIRM", result.getVerificationResult().getRiskAction());
+        assertEquals("MODEL_SERVICE_DEGRADED", result.getVerificationResult().getRiskReasonCode());
+        verify(orderService, never()).createOrder(any(OrderInfo.class));
+    }
+
+    @Test
     @DisplayName("final transaction risk event persistence failure does not break order flow")
     public void shouldNotBreakOrderFlowWhenFinalRiskEventPersistenceFails() {
         User buyer = buyer();

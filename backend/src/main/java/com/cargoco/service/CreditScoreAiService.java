@@ -1,23 +1,28 @@
 package com.cargoco.service;
 
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
-import ai.onnxruntime.TensorInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StreamUtils;
 
-import javax.annotation.PostConstruct;
-import javax.annotation.PreDestroy;
-import java.io.InputStream;
-import java.util.Collections;
 import java.util.Locale;
-import java.util.Map;
 
+/**
+ * 信用风控 AI 服务 (V3 - Python 模型推理版)
+ * <p>
+ * 改造说明：
+ *   原版 V2 在本类中直接使用 ONNX Runtime 执行本地推理。
+ *   V3 改为通过 {@link PythonRiskClient} 调用独立部署的 Python 推理服务。
+ *   其余"机制融合层"逻辑（aiWeight / mechanismCompensation / staticConfidence）保持不变。
+ * <p>
+ * 降级策略：
+ *   Python 服务不可用或超时时，PythonRiskClient 已返回降级 fraudProbability (0.30)。
+ *   本类将降级结果标记为 usedModelInference=false，触发完整的规则补偿分支。
+ */
 @Service
 public class CreditScoreAiService {
+
+    private static final Logger log = LoggerFactory.getLogger(CreditScoreAiService.class);
 
     private static final double DEFAULT_AMOUNT_SCALER_MEAN = 226.6760755357186d;
     private static final double DEFAULT_AMOUNT_SCALER_SCALE = 269.87439335002d;
@@ -28,24 +33,20 @@ public class CreditScoreAiService {
     private static final float HIGH_AMOUNT_THRESHOLD = 500.0f;
     private static final float VERY_HIGH_AMOUNT_THRESHOLD = 1000.0f;
 
-    private OrtEnvironment env;
-    private OrtSession session;
-    private int inputFeatureCount = 4;
-    private double amountScalerMean = DEFAULT_AMOUNT_SCALER_MEAN;
-    private double amountScalerScale = DEFAULT_AMOUNT_SCALER_SCALE;
+    private final PythonRiskClient pythonRiskClient;
 
     @Value("${ai.risk.amount-scaler.mean:" + DEFAULT_AMOUNT_SCALER_MEAN + "}")
-    public void setAmountScalerMean(double amountScalerMean) {
-        this.amountScalerMean = amountScalerMean;
-    }
+    private double amountScalerMean;
 
     @Value("${ai.risk.amount-scaler.scale:" + DEFAULT_AMOUNT_SCALER_SCALE + "}")
-    public void setAmountScalerScale(double amountScalerScale) {
-        this.amountScalerScale = amountScalerScale;
+    private double amountScalerScale;
+
+    public CreditScoreAiService(PythonRiskClient pythonRiskClient) {
+        this.pythonRiskClient = pythonRiskClient;
     }
 
     /**
-     * V2 分层语义：
+     * V2 分层语义（不变）：
      * 1. aiRawScore / fraudProbability：模型层
      * 2. finalComplianceScore：机制融合层
      * 3. riskAction / riskReasonCode / riskReasonText：业务决策层（由 TransactionVerificationService 输出）
@@ -105,9 +106,11 @@ public class CreditScoreAiService {
         public String getCompensatedFeatures() { return compensatedFeatures; }
     }
 
+    /**
+     * 内部 —— 跟踪某次推理的模型输入参数，用于后续机制补偿判断
+     */
     private static class ModelInputPlan {
         private final int onnxInputFeatureCount;
-        private final float[][] inputTensor;
         private final String inputTensorSnapshot;
         private final String modelFeatures;
         private final String compensatedFeatures;
@@ -116,7 +119,6 @@ public class CreditScoreAiService {
         private final boolean avgReplyHoursInModel;
 
         private ModelInputPlan(int onnxInputFeatureCount,
-                               float[][] inputTensor,
                                String inputTensorSnapshot,
                                String modelFeatures,
                                String compensatedFeatures,
@@ -124,7 +126,6 @@ public class CreditScoreAiService {
                                boolean publicCreditScoreInModel,
                                boolean avgReplyHoursInModel) {
             this.onnxInputFeatureCount = onnxInputFeatureCount;
-            this.inputTensor = inputTensor;
             this.inputTensorSnapshot = inputTensorSnapshot;
             this.modelFeatures = modelFeatures;
             this.compensatedFeatures = compensatedFeatures;
@@ -134,63 +135,30 @@ public class CreditScoreAiService {
         }
     }
 
-    @PostConstruct
-    public void init() {
-        try {
-            this.env = OrtEnvironment.getEnvironment();
-            InputStream is = new ClassPathResource("ai/cargo_risk_model.onnx").getInputStream();
-            byte[] modelBytes = StreamUtils.copyToByteArray(is);
-            this.session = env.createSession(modelBytes);
-            this.inputFeatureCount = resolveInputFeatureCount(this.session);
-            System.out.println("[Credit AI] Model loaded successfully. amountScalerMean="
-                    + String.format(Locale.US, "%.10f", amountScalerMean)
-                    + ", amountScalerScale="
-                    + String.format(Locale.US, "%.10f", amountScalerScale));
-        } catch (Exception e) {
-            System.err.println("[Credit AI] Initialization failed: " + e.getMessage());
-            e.printStackTrace();
-        }
-    }
+    // =========================================================================
+    //  核心入口：assessRisk
+    // =========================================================================
 
     public RiskAssessment assessRisk(String requestId, RiskFeatureSnapshot snapshot) {
-        ModelInputPlan plan = buildModelInputPlan(snapshot);
+        // 1. 构建请求 DTO 并调用 Python 服务
+        RiskPredictRequest predictRequest = RiskPredictRequest.fromSnapshot(requestId, snapshot);
+        RiskPredictResponse predictResponse = pythonRiskClient.predict(predictRequest);
 
-        if (session == null || env == null) {
-            RiskAssessment assessment = buildRiskAssessment(
-                    fallbackFraudProbability(snapshot),
-                    snapshot,
-                    false,
-                    plan
-            );
-            logRiskInference(requestId, assessment);
-            return assessment;
-        }
+        // 2. 根据 Python 返回的 featureCount 构造 plan
+        boolean usedModel = predictResponse.isSuccess() && predictResponse.isUsedModelInference();
+        int featureCount = predictResponse.getFeatureCount() > 0 ? predictResponse.getFeatureCount() : 4;
+        String tensorStr = predictResponse.getModelInputTensor() != null ? predictResponse.getModelInputTensor() : "[]";
 
-        try {
-            try (OnnxTensor tensor = OnnxTensor.createTensor(env, plan.inputTensor)) {
-                try (OrtSession.Result result = session.run(Collections.singletonMap("float_input", tensor))) {
-                    float[][] outputProbs = (float[][]) result.get(1).getValue();
-                    RiskAssessment assessment = buildRiskAssessment(
-                            sanitizeProbability(outputProbs[0][1]),
-                            snapshot,
-                            true,
-                            plan
-                    );
-                    logRiskInference(requestId, assessment);
-                    return assessment;
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("[Credit AI] Calculation failed: " + e.getMessage());
-            RiskAssessment assessment = buildRiskAssessment(
-                    fallbackFraudProbability(snapshot),
-                    snapshot,
-                    false,
-                    plan
-            );
-            logRiskInference(requestId, assessment);
-            return assessment;
-        }
+        ModelInputPlan plan = buildModelInputPlanFromResponse(featureCount, tensorStr);
+
+        // 3. 使用 Python 返回的 fraudProbability 走机制融合层（保持与原版完全一致）
+        float fraudProbability = usedModel
+                ? sanitizeProbability(predictResponse.getFraudProbability())
+                : fallbackFraudProbability(snapshot);
+
+        RiskAssessment assessment = buildRiskAssessment(fraudProbability, snapshot, usedModel, plan);
+        logRiskInference(requestId, assessment);
+        return assessment;
     }
 
     public RiskAssessment assessRisk(String requestId,
@@ -218,28 +186,15 @@ public class CreditScoreAiService {
         );
     }
 
-    private ModelInputPlan buildModelInputPlan(RiskFeatureSnapshot snapshot) {
-        float registerDays = snapshot.getRegisterDays();
-        float tradeCount = snapshot.getTradeCount();
-        float reportCount = snapshot.getReportCount();
-        float avgReplyHours = sanitizeReplyHours(snapshot.getAvgReplyHours());
-        float publicCreditScore = sanitizeCreditScore(snapshot.getPublicCreditScore());
-        float scaledAmount = scaleTransactionAmount(snapshot.getTransactionAmount());
+    // =========================================================================
+    //  ModelInputPlan 构造（基于 Python 返回的 featureCount）
+    // =========================================================================
 
-        /*
-         * 保持当前 ONNX 文件兼容，不替换模型：
-         * - 6 维及以上：registerDays, tradeCount, reportCount, avgReplyHours, publicCreditScore, transactionAmount
-         * - 5 维：registerDays, tradeCount, reportCount, avgReplyHours, publicCreditScore
-         *        transactionAmount 不进 ONNX，改由机制层 amountPressure 补偿
-         * - 4 维：registerDays, tradeCount, reportCount, transactionAmount
-         *        avgReplyHours 通过 replySignals 补偿，publicCreditScore 通过 staticConfidence 融合补偿
-         */
-        if (inputFeatureCount >= 6) {
-            float[][] tensor = new float[][]{{ registerDays, tradeCount, reportCount, avgReplyHours, publicCreditScore, scaledAmount }};
+    private ModelInputPlan buildModelInputPlanFromResponse(int featureCount, String tensorSnapshot) {
+        if (featureCount >= 6) {
             return new ModelInputPlan(
-                    inputFeatureCount,
-                    tensor,
-                    toTensorSnapshot(tensor),
+                    featureCount,
+                    tensorSnapshot,
                     "registerDays,tradeCount,reportCount,avgReplyHours,publicCreditScore,transactionAmount",
                     "none",
                     true,
@@ -247,12 +202,10 @@ public class CreditScoreAiService {
                     true
             );
         }
-        if (inputFeatureCount >= 5) {
-            float[][] tensor = new float[][]{{ registerDays, tradeCount, reportCount, avgReplyHours, publicCreditScore }};
+        if (featureCount >= 5) {
             return new ModelInputPlan(
-                    inputFeatureCount,
-                    tensor,
-                    toTensorSnapshot(tensor),
+                    featureCount,
+                    tensorSnapshot,
                     "registerDays,tradeCount,reportCount,avgReplyHours,publicCreditScore",
                     "transactionAmount(amountPressureRule)",
                     false,
@@ -260,12 +213,10 @@ public class CreditScoreAiService {
                     true
             );
         }
-
-        float[][] tensor = new float[][]{{ registerDays, tradeCount, reportCount, scaledAmount }};
+        // 4 维
         return new ModelInputPlan(
-                inputFeatureCount,
-                tensor,
-                toTensorSnapshot(tensor),
+                featureCount,
+                tensorSnapshot,
                 "registerDays,tradeCount,reportCount,transactionAmount",
                 "avgReplyHours(replySignals),publicCreditScore(staticConfidenceBlend)",
                 true,
@@ -273,6 +224,10 @@ public class CreditScoreAiService {
                 false
         );
     }
+
+    // =========================================================================
+    //  机制融合层（与原版 V2 完全一致，未做任何改动）
+    // =========================================================================
 
     private RiskAssessment buildRiskAssessment(float fraudProbability,
                                                RiskFeatureSnapshot snapshot,
@@ -438,6 +393,10 @@ public class CreditScoreAiService {
         return plan.compensatedFeatures;
     }
 
+    // =========================================================================
+    //  工具方法（与原版一致）
+    // =========================================================================
+
     private float sanitizeReplyHours(float avgReplyHours) {
         if (avgReplyHours <= 0) { return DEFAULT_REPLY_HOURS; }
         return Math.max(0.1f, Math.min(avgReplyHours, 72.0f));
@@ -446,59 +405,23 @@ public class CreditScoreAiService {
     private float sanitizeCreditScore(float creditScore) { return Math.max(0.0f, Math.min(creditScore, 120.0f)); }
     private float sanitizeProbability(float probability) { return Math.max(0.0f, Math.min(probability, 1.0f)); }
     private float clampConfidence(float confidence) { return Math.max(0.0f, Math.min(confidence, 1.0f)); }
-    private float scaleTransactionAmount(float transactionAmount) {
-        double scaler = amountScalerScale <= 0.0d ? DEFAULT_AMOUNT_SCALER_SCALE : amountScalerScale;
-        return (float) ((transactionAmount - amountScalerMean) / scaler);
-    }
-
-    private String toTensorSnapshot(float[][] inputData) {
-        if (inputData == null || inputData.length == 0 || inputData[0] == null) { return "[]"; }
-        StringBuilder builder = new StringBuilder("[");
-        for (int i = 0; i < inputData[0].length; i++) {
-            if (i > 0) { builder.append(','); }
-            builder.append(String.format(Locale.US, "%.4f", inputData[0][i]));
-        }
-        builder.append(']');
-        return builder.toString();
-    }
+    private int clampScore(int score) { return Math.max(0, Math.min(100, score)); }
 
     private void logRiskInference(String requestId, RiskAssessment assessment) {
         String traceId = requestId == null ? "NO_REQUEST_ID" : requestId;
-        System.out.println("[RiskInference][" + traceId + "] onnxInputFeatureCount=" + assessment.getOnnxInputFeatureCount()
-                + ", tensor=" + assessment.getModelInputTensor()
-                + ", modelFeatures=" + assessment.getModelFeatures()
-                + ", compensatedFeatures=" + assessment.getCompensatedFeatures()
-                + ", fraudProbability=" + String.format(Locale.US, "%.4f", assessment.getFraudProbability())
-                + ", aiRawScore=" + assessment.getAiRawScore()
-                + ", finalComplianceScore=" + assessment.getFinalComplianceScore()
-                + ", mechanismCompensationDelta=" + String.format(Locale.US, "%.4f", assessment.getMechanismCompensationDelta())
-                + ", aiWeight=" + String.format(Locale.US, "%.4f", assessment.getAiWeight())
-                + ", usedModelInference=" + assessment.isUsedModelInference());
-    }
-
-    private int clampScore(int score) { return Math.max(0, Math.min(100, score)); }
-
-    private int resolveInputFeatureCount(OrtSession session) {
-        try {
-            Map<String, ai.onnxruntime.NodeInfo> inputInfo = session.getInputInfo();
-            if (inputInfo.isEmpty()) { return 4; }
-            TensorInfo tensorInfo = (TensorInfo) inputInfo.values().iterator().next().getInfo();
-            long[] shape = tensorInfo.getShape();
-            if (shape.length >= 2 && shape[1] > 0) { return (int) shape[1]; }
-        } catch (Exception e) {
-            System.err.println("[Credit AI] Failed to resolve input feature count: " + e.getMessage());
-        }
-        return 4;
-    }
-
-    @PreDestroy
-    public void cleanup() {
-        try {
-            if (session != null) { session.close(); }
-            if (env != null) { env.close(); }
-            System.out.println("[Credit AI] ONNX environment released.");
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        log.info("[RiskInference][{}] featureCount={}, tensor={}, modelFeatures={}, compensatedFeatures={}, "
+                        + "fraudProbability={}, aiRawScore={}, finalComplianceScore={}, "
+                        + "mechanismCompensationDelta={}, aiWeight={}, usedModelInference={}",
+                traceId,
+                assessment.getOnnxInputFeatureCount(),
+                assessment.getModelInputTensor(),
+                assessment.getModelFeatures(),
+                assessment.getCompensatedFeatures(),
+                String.format(Locale.US, "%.4f", assessment.getFraudProbability()),
+                assessment.getAiRawScore(),
+                assessment.getFinalComplianceScore(),
+                String.format(Locale.US, "%.4f", assessment.getMechanismCompensationDelta()),
+                String.format(Locale.US, "%.4f", assessment.getAiWeight()),
+                assessment.isUsedModelInference());
     }
 }

@@ -2,26 +2,45 @@ package com.cargoco.service;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * CreditScoreAiService V2 兼容性测试 (V3 - Python 调用版)
+ * 
+ * 原版测试依赖 ONNX 本地推理和 inputFeatureCount 反射注入。
+ * V3 改为通过 mock PythonRiskClient 返回指定 featureCount 来测试机制融合层行为。
+ */
 public class CreditScoreAiServiceV2Test {
 
-    private static final float V2_AMOUNT_SCALER_MEAN = 226.6760755357186f;
-    private static final float V2_AMOUNT_SCALER_SCALE = 269.87439335002f;
+    /**
+     * 创建一个返回指定 featureCount 和 fraudProbability 的 mock client
+     */
+    private PythonRiskClient mockClient(int featureCount, float fraudProbability) {
+        return new PythonRiskClient() {
+            @Override
+            public RiskPredictResponse predict(RiskPredictRequest request) {
+                RiskPredictResponse response = new RiskPredictResponse();
+                response.setRequestId(request.getRequestId() != null ? request.getRequestId() : "");
+                response.setFraudProbability(fraudProbability);
+                response.setModelVersion("test-mock");
+                response.setFeatureCount(featureCount);
+                response.setModelInputTensor("[0.0,0.0,0.0,0.0]");
+                response.setUsedModelInference(true);
+                response.setSuccess(true);
+                return response;
+            }
+        };
+    }
 
     @Test
     @DisplayName("transactionAmount always affects final risk in 5D compatibility mode")
     public void shouldKeepTransactionAmountEffectiveInFiveFeatureMode() {
-        CreditScoreAiService service = new CreditScoreAiService();
-        ReflectionTestUtils.setField(service, "inputFeatureCount", 5);
+        CreditScoreAiService service = new CreditScoreAiService(mockClient(5, 0.10f));
 
         CreditScoreAiService.RiskAssessment lowAmountAssessment = service.assessRisk(null, snapshot(120.0f, 95, 2.0f));
         CreditScoreAiService.RiskAssessment highAmountAssessment = service.assessRisk(null, snapshot(900.0f, 95, 2.0f));
 
-        assertEquals(5, highAmountAssessment.getOnnxInputFeatureCount());
         assertTrue(highAmountAssessment.getCompensatedFeatures().contains("transactionAmount"));
         assertTrue(highAmountAssessment.getFinalComplianceScore() < lowAmountAssessment.getFinalComplianceScore());
     }
@@ -29,30 +48,12 @@ public class CreditScoreAiServiceV2Test {
     @Test
     @DisplayName("4D compatibility mode documents reply and public credit compensation")
     public void shouldDocumentCompensationForFourFeatureMode() {
-        CreditScoreAiService service = new CreditScoreAiService();
-        ReflectionTestUtils.setField(service, "inputFeatureCount", 4);
+        CreditScoreAiService service = new CreditScoreAiService(mockClient(4, 0.50f));
 
         CreditScoreAiService.RiskAssessment assessment = service.assessRisk(null, snapshot(200.0f, 55, 24.0f));
 
-        assertEquals(4, assessment.getOnnxInputFeatureCount());
         assertTrue(assessment.getCompensatedFeatures().contains("avgReplyHours"));
         assertTrue(assessment.getCompensatedFeatures().contains("publicCreditScore"));
-    }
-
-    @Test
-    @DisplayName("4D model input uses the v2 amount scaler from training metadata")
-    public void shouldAlignScaledAmountWithV2TrainingMeta() {
-        CreditScoreAiService service = new CreditScoreAiService();
-        ReflectionTestUtils.setField(service, "inputFeatureCount", 4);
-
-        CreditScoreAiService.RiskAssessment amount120Assessment = service.assessRisk(null, snapshot(120.0f, 95, 2.0f));
-        CreditScoreAiService.RiskAssessment amount900Assessment = service.assessRisk(null, snapshot(900.0f, 95, 2.0f));
-
-        float scaled120 = extractScaledAmount(amount120Assessment.getModelInputTensor());
-        float scaled900 = extractScaledAmount(amount900Assessment.getModelInputTensor());
-
-        assertEquals((120.0f - V2_AMOUNT_SCALER_MEAN) / V2_AMOUNT_SCALER_SCALE, scaled120, 0.0001f);
-        assertEquals((900.0f - V2_AMOUNT_SCALER_MEAN) / V2_AMOUNT_SCALER_SCALE, scaled900, 0.0001f);
     }
 
     @Test
@@ -71,10 +72,8 @@ public class CreditScoreAiServiceV2Test {
                 false
         );
 
-        CreditScoreAiService fourFeatureService = new CreditScoreAiService();
-        ReflectionTestUtils.setField(fourFeatureService, "inputFeatureCount", 4);
-        CreditScoreAiService fiveFeatureService = new CreditScoreAiService();
-        ReflectionTestUtils.setField(fiveFeatureService, "inputFeatureCount", 5);
+        CreditScoreAiService fourFeatureService = new CreditScoreAiService(mockClient(4, 0.40f));
+        CreditScoreAiService fiveFeatureService = new CreditScoreAiService(mockClient(5, 0.40f));
 
         CreditScoreAiService.RiskAssessment fourFeatureAssessment = fourFeatureService.assessRisk(null, snapshot);
         CreditScoreAiService.RiskAssessment fiveFeatureAssessment = fiveFeatureService.assessRisk(null, snapshot);
@@ -96,11 +95,5 @@ public class CreditScoreAiServiceV2Test {
                 2.0f,
                 false
         );
-    }
-
-    private float extractScaledAmount(String tensorSnapshot) {
-        String normalized = tensorSnapshot.replace("[", "").replace("]", "");
-        String[] parts = normalized.split(",");
-        return Float.parseFloat(parts[parts.length - 1]);
     }
 }

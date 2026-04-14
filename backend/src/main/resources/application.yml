@@ -44,6 +44,11 @@ risk:
   model:
     # 自动熔断阈值: 当风险分数超过此值时，触发账号限制
     suspend-threshold: 0.85
+  python-service:
+    # Python 风控推理服务地址
+    base-url: http://localhost:5000
+    connect-timeout-ms: 3000
+    read-timeout-ms: 5000
 
 ai:
   risk:
@@ -57,4 +62,3 @@ ai:
     temperature: 0.2
     connect-timeout-ms: 5000
     read-timeout-ms: 15000
-

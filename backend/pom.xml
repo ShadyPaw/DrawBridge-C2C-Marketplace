@@ -106,12 +106,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- ONNX Runtime for AI Inference -->
-        <dependency>
-            <groupId>com.microsoft.onnxruntime</groupId>
-            <artifactId>onnxruntime</artifactId>
-            <version>1.17.1</version>
-        </dependency>
     </dependencies>
 
     <build>

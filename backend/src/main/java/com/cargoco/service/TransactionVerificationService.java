@@ -211,7 +211,9 @@ public class TransactionVerificationService {
 
         CreditScoreAiService.RiskAssessment riskAssessment = creditScoreAiService.assessRisk(requestId, snapshot);
 
-        Decision decision = decide(riskAssessment.getFinalComplianceScore(), snapshot);
+        Decision decision = riskAssessment.isUsedModelInference()
+                ? decide(riskAssessment.getFinalComplianceScore(), snapshot)
+                : degradedConfirmDecision(requestId);
         String riskLevel = mapRiskLevel(riskAssessment.getFinalComplianceScore());
         String mainRiskFeature = detectMainRiskFeature(
                 snapshot.getReportCount(),
@@ -510,6 +512,15 @@ public class TransactionVerificationService {
 
     private Decision passDecision() {
         return new Decision(200, "PASS", "PASS", "浜ゆ槗鏍￠獙閫氳繃", "浜ゆ槗鏍￠獙閫氳繃銆?");
+    }
+
+    private Decision degradedConfirmDecision(String requestId) {
+        log.warn("Python risk service degraded, defaulting to CONFIRM. requestId={}", requestId);
+        return confirmDecision(
+                "MODEL_SERVICE_DEGRADED",
+                "Python risk service unavailable, manual confirmation required",
+                "Python risk service unavailable, manual confirmation required"
+        );
     }
 
     private void recordFinalTransactionRiskEventSafely(Long userId,

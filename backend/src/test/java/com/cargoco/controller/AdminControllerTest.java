@@ -16,6 +16,7 @@ import com.cargoco.service.OrderService;
 import com.cargoco.service.ProductService;
 import com.cargoco.service.ReportService;
 import com.cargoco.service.RiskInferenceService;
+import com.cargoco.service.PythonRiskClient;
 import com.cargoco.service.UserService;
 import com.cargoco.utils.JwtUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -77,6 +78,9 @@ public class AdminControllerTest {
 
     @MockBean
     private RiskInferenceService riskInferenceService;
+
+    @MockBean
+    private PythonRiskClient pythonRiskClient;
 
     @MockBean
     private DataInitService dataInitService;

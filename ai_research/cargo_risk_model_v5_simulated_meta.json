@@ -1,0 +1,179 @@
+{
+  "model_name": "cargo_risk_model_v5_simulated",
+  "model_family": "XGBoost Native Booster (system-aligned simulated thesis dataset)",
+  "positive_class": "high_risk_seller_or_transaction",
+  "feature_order": [
+    "registerDays",
+    "tradeCount",
+    "reportCount",
+    "avgReplyHours",
+    "publicCreditScore",
+    "scaledAmount"
+  ],
+  "feature_semantics": {
+    "registerDays": "Seller registration age in days.",
+    "tradeCount": "Historical trade count.",
+    "reportCount": "Risk report count.",
+    "avgReplyHours": "Average seller response time in hours.",
+    "publicCreditScore": "Public-facing seller credit score.",
+    "scaledAmount": "Standardized transaction amount."
+  },
+  "data_source": "E:\\CargoCO\\ai_research\\train_data_v2.csv",
+  "sample_count": 60000,
+  "train_count": 48000,
+  "test_count": 12000,
+  "fraud_rate_all": 0.07253333333333334,
+  "fraud_rate_train": 0.07254166666666667,
+  "fraud_rate_test": 0.0725,
+  "scale_pos_weight": 12.785180930499713,
+  "best_iteration": 94,
+  "training_params": {
+    "objective": "binary:logistic",
+    "eval_metric": "aucpr",
+    "tree_method": "hist",
+    "n_estimators": 700,
+    "early_stopping_rounds": 40,
+    "learning_rate": 0.05,
+    "max_depth": 4,
+    "min_child_weight": 4,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "reg_alpha": 0.1,
+    "reg_lambda": 1.5,
+    "scale_pos_weight": 12.785180930499713,
+    "random_state": 42
+  },
+  "scaler": {
+    "type": "StandardScaler",
+    "feature": "transaction_amount",
+    "mean": 246.33044845980405,
+    "scale": 342.1543582147961,
+    "var": 117069.604845379
+  },
+  "metrics": {
+    "roc_auc": 0.9150329956315644,
+    "pr_auc": 0.6637968181385684,
+    "fraud_precision": 0.35118186203569707,
+    "fraud_recall": 0.8367816091954023,
+    "fraud_f1": 0.4947332653754672,
+    "confusion_matrix": [
+      [
+        9785,
+        1345
+      ],
+      [
+        142,
+        728
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 0.9856955777173365,
+        "recall": 0.8791554357592093,
+        "f1-score": 0.9293821532032104,
+        "support": 11130.0
+      },
+      "1": {
+        "precision": 0.35118186203569707,
+        "recall": 0.8367816091954023,
+        "f1-score": 0.4947332653754672,
+        "support": 870.0
+      },
+      "accuracy": 0.8760833333333333,
+      "macro avg": {
+        "precision": 0.6684387198765168,
+        "recall": 0.8579685224773058,
+        "f1-score": 0.7120577092893388,
+        "support": 12000.0
+      },
+      "weighted avg": {
+        "precision": 0.9396933333304176,
+        "recall": 0.8760833333333333,
+        "f1-score": 0.897870108835699,
+        "support": 12000.0
+      }
+    }
+  },
+  "threshold_snapshots": {
+    "0.50": {
+      "accuracy": 0.8760833333333333,
+      "fraud_precision": 0.35118186203569707,
+      "fraud_recall": 0.8367816091954023,
+      "fraud_f1": 0.4947332653754672
+    },
+    "0.60": {
+      "accuracy": 0.8960833333333333,
+      "fraud_precision": 0.3927148548662493,
+      "fraud_recall": 0.7931034482758621,
+      "fraud_f1": 0.525314046440807
+    },
+    "0.70": {
+      "accuracy": 0.9173333333333333,
+      "fraud_precision": 0.4576388888888889,
+      "fraud_recall": 0.7574712643678161,
+      "fraud_f1": 0.5705627705627706
+    },
+    "0.80": {
+      "accuracy": 0.9378333333333333,
+      "fraud_precision": 0.5598455598455598,
+      "fraud_recall": 0.6666666666666666,
+      "fraud_f1": 0.608604407135362
+    }
+  },
+  "best_f1_threshold": {
+    "threshold": 0.8272268176078796,
+    "accuracy": 0.943,
+    "fraud_precision": 0.6028761061946902,
+    "fraud_recall": 0.6264367816091954,
+    "fraud_f1": 0.6144306651634723,
+    "confusion_matrix": [
+      [
+        10771,
+        359
+      ],
+      [
+        325,
+        545
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 0.9707101658255227,
+        "recall": 0.9677448337825696,
+        "f1-score": 0.9692252317106091,
+        "support": 11130.0
+      },
+      "1": {
+        "precision": 0.6028761061946902,
+        "recall": 0.6264367816091954,
+        "f1-score": 0.6144306651634723,
+        "support": 870.0
+      },
+      "accuracy": 0.943,
+      "macro avg": {
+        "precision": 0.7867931360101065,
+        "recall": 0.7970908076958825,
+        "f1-score": 0.7918279484370407,
+        "support": 12000.0
+      },
+      "weighted avg": {
+        "precision": 0.9440421965022873,
+        "recall": 0.943,
+        "f1-score": 0.9435026256359417,
+        "support": 12000.0
+      }
+    },
+    "f1_from_pr_curve": 0.6144306651634723
+  },
+  "split_strategy": {
+    "type": "train_test_split",
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": true
+  },
+  "notes": [
+    "This dataset is simulated for thesis experiments and must be labeled as a simulation dataset in the paper.",
+    "Its feature schema is intentionally aligned with the online risk request fields already exposed by the current system.",
+    "Compared with the public Kaggle transaction dataset, this simulation better matches seller-risk semantics such as reports, response time and platform credit."
+  ]
+}

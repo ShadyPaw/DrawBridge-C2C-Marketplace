@@ -26,3 +26,14 @@ desktop.ini
 
 # === Logs ===
 *.log
+
+# === Python caches ===
+__pycache__/
+*.pyc
+
+# === Local experiment artifacts ===
+tmp/
+output/
+*.class
+Fraudulent_E-Commerce_Transaction_Data.csv
+backend/cp.txt
